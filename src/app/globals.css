@@ -1,0 +1,77 @@
+@import "tailwindcss";
+
+/* StoreScan design tokens — docs/08-web-ui-design.md. No external font asset is bundled. */
+@theme {
+  --color-canvas: #fafaf9;
+  --color-card: #ffffff;
+  --color-line: #e7e5e4;
+  --color-primary: #f2643b;
+  --color-ink: #18181b;
+  --color-muted: #645d58;
+  --color-positive: #15803d;
+  --color-channel-ig: #e1306c;
+  --color-channel-fb: #1877f2;
+  --color-channel-google: #f59e0b;
+  --color-channel-web: #0d9488;
+  --radius-card: 16px;
+  --radius-control: 10px;
+}
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family:
+    Inter,
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.demo-banner {
+  background: #fff7ed;
+  border-bottom: 1px solid var(--color-line);
+  color: #7c2d12;
+  font-size: 0.875rem;
+  padding: 0.5rem 1rem;
+  text-align: center;
+}
+
+.nav-link {
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-control);
+}
+
+.nav-link:hover {
+  color: var(--color-ink);
+  background: var(--color-canvas);
+}
+
+.card {
+  background: var(--color-card);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  box-shadow: 0 1px 2px rgb(24 24 27 / 4%);
+}
+
+.btn-primary {
+  background: var(--color-primary);
+  border-radius: var(--radius-control);
+  color: #ffffff;
+  font-weight: 600;
+  min-height: 44px;
+  padding: 0.625rem 1.25rem;
+}

@@ -1,0 +1,22 @@
+import { z } from "zod";
+
+export const updateQrCodeSchema = z
+  .strictObject({
+    destinationUrl: z.string().trim().min(1, "Destination URL is required").max(2048).optional(),
+    status: z.enum(["ACTIVE", "PAUSED", "ARCHIVED"]).optional(),
+  })
+  .refine((value) => Object.keys(value).length > 0, "At least one field is required");
+
+export const listQrCodesQuerySchema = z.object({
+  storeId: z.string().min(1).optional(),
+  search: z.string().trim().max(80).optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(200),
+});
+
+export const qrDownloadQuerySchema = z.object({
+  format: z.enum(["svg", "png"]).default("svg"),
+});
+
+export type UpdateQrCodeInput = z.infer<typeof updateQrCodeSchema>;
+export type ListQrCodesQuery = z.infer<typeof listQrCodesQuerySchema>;
+export type QrDownloadFormat = z.infer<typeof qrDownloadQuerySchema>["format"];

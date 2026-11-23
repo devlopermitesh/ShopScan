@@ -1,0 +1,145 @@
+import type { Channel, DeviceType } from "@/generated/prisma/client";
+import type { BusinessDateRange } from "./date-range";
+
+export interface StoreMeta {
+  id: string;
+  name: string;
+  city: string | null;
+  isActive: boolean;
+  deletedAt: Date | null;
+}
+
+export interface QrMeta {
+  id: string;
+  storeId: string;
+  channel: Channel;
+}
+
+export interface AnalyticsMetadata {
+  stores: StoreMeta[];
+  qrCodes: QrMeta[];
+}
+
+export interface Totals {
+  rawHits: number;
+  humanScans: number;
+}
+
+export interface DailyPoint extends Totals {
+  /** Asia/Kolkata business date, `YYYY-MM-DD`. */
+  date: string;
+}
+
+export interface ChannelSlice extends Totals {
+  channel: Channel;
+}
+
+export interface DeviceSlice extends Totals {
+  deviceType: DeviceType;
+}
+
+export interface HourSlice extends Totals {
+  /** Hour of day in Asia/Kolkata, 0-23. */
+  hour: number;
+}
+
+export interface QrSlice extends Totals {
+  qrCodeId: string;
+}
+
+/** All aggregates are tenant-scoped before they reach this layer. */
+export interface AnalyticsSummary {
+  byDate: DailyPoint[];
+  byQrCode: QrSlice[];
+  byDevice: DeviceSlice[];
+  byHour: HourSlice[];
+}
+
+export interface SummarizeParams {
+  companyId: string;
+  range: BusinessDateRange;
+  channel?: Channel;
+  storeId?: string;
+}
+
+export interface AnalyticsRepository {
+  metadata(companyId: string): Promise<AnalyticsMetadata>;
+  findStore(companyId: string, storeId: string): Promise<StoreMeta | null>;
+  summarize(params: SummarizeParams): Promise<AnalyticsSummary>;
+}
+
+export interface StoreRow extends Totals {
+  storeId: string;
+  storeName: string;
+  city: string | null;
+  isActive: boolean;
+  previous: Totals;
+  changePct: number;
+  channelMix: ChannelSlice[];
+}
+
+export interface StoreList {
+  items: StoreRow[];
+  nextCursor: string | null;
+}
+
+export interface Period {
+  from: string;
+  to: string;
+  timezone: "Asia/Kolkata";
+}
+
+export interface ChangeSummary {
+  current: Totals;
+  previous: Totals;
+  rawHitChangePct: number;
+  humanScanChangePct: number;
+}
+
+export interface OverviewResult {
+  period: Period;
+  totals: Totals;
+  topStore: { storeId: string; storeName: string; humanScans: number } | null;
+  topChannel: { channel: Channel; humanScans: number } | null;
+  comparison: ChangeSummary;
+  dailySeries: DailyPoint[];
+  channelSplit: ChannelSlice[];
+  deviceSplit: DeviceSlice[];
+  topStores: StoreRow[];
+}
+
+export interface StoreDetailResult {
+  store: StoreMeta;
+  period: Period;
+  totals: Totals;
+  comparison: ChangeSummary;
+  rank: number | null;
+  dailySeries: DailyPoint[];
+  channels: ChannelSlice[];
+  byHour: HourSlice[];
+  deviceSplit: DeviceSlice[];
+}
+
+export interface ChannelResult {
+  channel: Channel;
+  period: Period;
+  totals: Totals;
+  comparison: ChangeSummary;
+  bestStore: { storeId: string; storeName: string; humanScans: number } | null;
+  lowestStore: { storeId: string; storeName: string; humanScans: number } | null;
+  dailySeries: DailyPoint[];
+  stores: StoreRow[];
+}
+
+export interface CompareResult {
+  period: Period;
+  left: { storeId: string; storeName: string; totals: Totals };
+  right: { storeId: string; storeName: string; totals: Totals };
+  breakdown: Array<{ channel: Channel; left: Totals; right: Totals }>;
+}
+
+export interface ExportResult {
+  filename: string;
+  contentType: string;
+  body: string;
+}
