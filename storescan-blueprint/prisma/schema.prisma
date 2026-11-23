@@ -1,0 +1,149 @@
+// StoreScan domain starter — review migrations, constraints, and installed Prisma version.
+// Prisma 7: connection URL resides in prisma.config.ts; driver adapter needed at runtime.
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Channel { INSTAGRAM FACEBOOK GOOGLE_REVIEW WEBSITE }
+enum QRStatus { ACTIVE PAUSED ARCHIVED }
+enum DeviceType { MOBILE DESKTOP TABLET OTHER }
+enum SubStatus { PENDING TRIALING ACTIVE PAST_DUE CANCELED EXPIRED }
+enum WebhookState { PENDING PROCESSED FAILED }
+
+model Company {
+  id          String   @id @default(cuid())
+  clerkOrgId  String   @unique
+  name        String
+  reportEmail String?
+  timezone    String   @default("Asia/Kolkata")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  stores      Store[]
+  qrCodes     QRCode[]
+  scanEvents  ScanEvent[]
+  scanDaily   ScanDaily[]
+  subscriptions Subscription[]
+  integrations Integration[]
+  auditLogs AuditLog[]
+  @@index([createdAt])
+}
+model Store {
+  id        String    @id @default(cuid())
+  companyId String
+  name      String
+  city      String?
+  isActive  Boolean   @default(true)
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  company   Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  qrCodes   QRCode[]
+  @@unique([id, companyId])
+  @@index([companyId, deletedAt])
+}
+model QRCode {
+  id             String    @id @default(cuid())
+  companyId      String
+  storeId        String
+  channel        Channel
+  slug           String    @unique
+  destinationUrl String
+  status         QRStatus  @default(ACTIVE)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  company        Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  store          Store     @relation(fields: [storeId, companyId], references: [id, companyId], onDelete: Restrict)
+  scanEvents     ScanEvent[]
+  scanDaily      ScanDaily[]
+  @@unique([storeId, channel])
+  @@index([companyId, storeId])
+}
+model ScanEvent {
+  id          String      @id @default(cuid())
+  companyId   String
+  qrCodeId    String
+  occurredAt  DateTime    @default(now())
+  deviceType  DeviceType  @default(OTHER)
+  isBot       Boolean     @default(false)
+  eventKey    String?     @unique // dedupe delivery when queue used
+  company     Company     @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  qrCode      QRCode      @relation(fields: [qrCodeId], references: [id], onDelete: Restrict)
+  @@index([companyId, occurredAt])
+  @@index([qrCodeId, occurredAt])
+}
+model ScanDaily {
+  id           String     @id @default(cuid())
+  companyId    String
+  qrCodeId     String
+  dayUTC       DateTime   @db.Date
+  deviceType   DeviceType
+  rawHits      Int        @default(0)
+  humanScans   Int        @default(0)
+  company      Company    @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  qrCode       QRCode     @relation(fields: [qrCodeId], references: [id], onDelete: Restrict)
+  @@unique([qrCodeId, dayUTC, deviceType])
+  @@index([companyId, dayUTC])
+}
+model Plan {
+  id           String   @id @default(cuid())
+  code         String   @unique
+  name         String
+  storeLimit   Int
+  pricePaise   Int?
+  currency     String   @default("INR")
+  isPublished  Boolean  @default(false)
+  subscriptions Subscription[]
+}
+model Subscription {
+  id                  String    @id @default(cuid())
+  companyId           String
+  planId              String
+  provider            String    @default("razorpay")
+  providerSubId       String?   @unique
+  status              SubStatus @default(PENDING)
+  trialEnd            DateTime?
+  currentPeriodEnd    DateTime?
+  canceledAt          DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  company             Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  plan                Plan      @relation(fields: [planId], references: [id])
+  @@index([companyId, status])
+}
+model PaymentEvent {
+  id              String       @id @default(cuid())
+  providerEventId String       @unique
+  provider        String       @default("razorpay")
+  providerSubId   String?
+  eventType       String
+  state           WebhookState @default(PENDING)
+  payload         Json         // review retention/redaction/privacy policy before use
+  receivedAt      DateTime     @default(now())
+  processedAt     DateTime?
+  errorMessage    String?
+  @@index([providerSubId, receivedAt])
+}
+model Integration {
+  id        String    @id @default(cuid())
+  companyId String
+  provider  String
+  status    String    @default("DISCONNECTED")
+  createdAt DateTime  @default(now())
+  company   Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  @@unique([companyId, provider])
+}
+model AuditLog {
+  id         String   @id @default(cuid())
+  companyId  String
+  actorId    String?
+  action     String
+  resourceId String?
+  createdAt  DateTime @default(now())
+  company    Company  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  @@index([companyId, createdAt])
+}

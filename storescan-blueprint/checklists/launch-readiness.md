@@ -1,0 +1,17 @@
+# Launch checklist
+- [ ] Domain ownership/TLS and `qr` long-term redirect URL confirmed
+- [ ] Legal entity and real support/privacy/grievance contacts verified
+- [ ] Draft privacy/terms/refunds reviewed for actual processing & India requirements
+- [ ] Separate Clerk/Neon/Razorpay TEST vs LIVE environments
+- [ ] Tenant isolation integration tests and org-switch tests
+- [ ] DNS, redirect uptime/load, short URL edit/pause tests
+- [ ] HTTPS destination/SSRF/open-redirect security checks
+- [ ] Bot classification and analytics methodology disclosed
+- [ ] Event ingestion durable enough for claimed accuracy, duplicate-safe
+- [ ] DB indexes, query plans, backup + restoration tested
+- [ ] Razorpay signed webhook replay, missed event reconciliation and refund handling
+- [ ] Store and subscription caps enforced by server
+- [ ] No fabricated testimonials or sample company figures live
+- [ ] Vercel/Neon/Upstash plan & commercial terms validated
+- [ ] Logs/metrics/alerting, incident runbook, cost threshold alerts
+- [ ] Accessibility, mobile responsive, CSV injection, safe exports verified

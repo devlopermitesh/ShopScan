@@ -1,0 +1,9 @@
+// Prisma 7-style CLI configuration. Confirm installed Prisma version before use.
+import 'dotenv/config'
+import { defineConfig, env } from 'prisma/config'
+
+export default defineConfig({
+  schema: 'prisma/schema.prisma',
+  migrations: { path: 'prisma/migrations' },
+  datasource: { url: env('DIRECT_URL') },
+})

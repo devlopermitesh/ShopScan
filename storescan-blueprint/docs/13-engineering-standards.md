@@ -1,0 +1,13 @@
+# Engineering standards
+- TypeScript strict, ESLint, Prettier, named domain types, no `any` by default.
+- Keep domain services independent of HTTP/UI; route handlers thin; Prisma centralized in `lib/db`; validate with Zod at API boundaries.
+- Make database operations scoped to verified tenant; use transactions when creating Store + 4 QR and when updating billing state + entitlement.
+- Favor explicit SQL/Prisma aggregates with indexes over loading full scan tables to Node.
+- UTC DB timestamps; user timezone is company config, default Asia/Kolkata; date ranges half-open `[from,to)`.
+- Never log session token, raw webhook secret, user passwords, payment credentials, destination query values if sensitive; scrub exception output.
+- Config from runtime env validated server-side; `NEXT_PUBLIC_` only for safe browser values.
+- Separate `src/features/{stores,qr,analytics,billing}/` modules: schemas, services, repositories, types, tests.
+- Use Prisma migrations checked into Git; no `db push` on production; staging rehearsal + backup.
+- Build with loading, empty and error states. Avoid premature abstractions. Accessible component primitives and keyboard support.
+- Add request correlation IDs and consistent API errors; prefer standard JSON REST v1 for mobile compatibility.
+- Review security threats: SSRF/open redirect from user-controlled destination, excessive enumeration, broken org scoping, CSV formula injection and webhook replay.
