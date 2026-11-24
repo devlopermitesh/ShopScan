@@ -11,6 +11,8 @@ export const metadata: Metadata = {
     "Multi-store QR codes and scan analytics for Indian retailers. In-development build, not a launched service.",
 };
 
+const themeScript = `(()=>{try{const value=localStorage.getItem('storescan-theme');if(value==='dark'||value==='light'){document.documentElement.dataset.theme=value;}}catch{}})();`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const authEnabled = isClerkConfigured();
 
@@ -29,7 +31,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   );
 
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body className="flex min-h-full flex-col antialiased">
         {authEnabled ? <ClerkProvider>{content}</ClerkProvider> : content}
       </body>

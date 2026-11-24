@@ -6,10 +6,12 @@ interface PageIntroProps {
 
 export function PageIntro({ eyebrow, title, description }: PageIntroProps) {
   return (
-    <header className="max-w-3xl space-y-3">
-      <p className="text-sm font-semibold uppercase tracking-wide text-primary">{eyebrow}</p>
-      <h1 className="text-3xl font-bold tracking-tight md:text-4xl">{title}</h1>
-      <p className="text-base text-muted md:text-lg">{description}</p>
+    <header className="mx-auto max-w-3xl text-center">
+      <p className="public-eyebrow">{eyebrow}</p>
+      <h1 className="mt-6 text-balance text-4xl font-bold tracking-tight md:text-5xl">{title}</h1>
+      <p className="mx-auto mt-4 max-w-2xl text-balance text-base leading-7 text-muted md:text-lg">
+        {description}
+      </p>
     </header>
   );
 }

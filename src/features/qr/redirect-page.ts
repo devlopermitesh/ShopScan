@@ -75,6 +75,8 @@ export function redirectStatusResponse(
   p{color:#645d58;line-height:1.6}
   code{display:block;margin-top:20px;padding:10px 12px;border-radius:10px;background:#fafaf9;color:#645d58;font-size:12px;overflow-wrap:anywhere}
   strong{color:#f2643b}
+  .privacy{margin-top:18px;font-size:12px;line-height:1.5}
+  .privacy a{color:#f2643b;text-decoration:underline}
 </style>
 </head>
 <body>
@@ -83,6 +85,7 @@ export function redirectStatusResponse(
   <h1>${escapeHtml(title)}</h1>
   <p>${escapeHtml(message)}</p>
   <code>${escapeHtml(slug)}</code>
+  <p class="privacy">Scan details stay minimal. <a href="/privacy">Privacy draft</a></p>
 </main>
 </body>
 </html>`;

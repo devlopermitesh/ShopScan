@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { QrMark } from "@/components/layout/qr-mark";
+import { BrandLockup } from "@/components/layout/brand-lockup";
 
 const groups = [
   {
@@ -19,25 +21,32 @@ const groups = [
   {
     title: "Policies",
     links: [
-      { href: "/privacy", label: "Privacy" },
-      { href: "/terms", label: "Terms" },
-      { href: "/refunds", label: "Refund & Cancellation" },
+      { href: "/privacy", label: "Privacy (draft)" },
+      { href: "/terms", label: "Terms (draft)" },
+      { href: "/refunds", label: "Refund & cancellation (draft)" },
     ],
   },
 ] as const;
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-line bg-card">
-      <div className="mx-auto grid w-full max-w-6xl gap-8 px-4 py-10 sm:grid-cols-2 lg:grid-cols-4">
+    <footer className="site-footer border-t border-line bg-card">
+      <div className="site-footer-inner mx-auto grid w-full max-w-6xl gap-8 px-4 py-12 sm:grid-cols-2 lg:grid-cols-4">
         <div>
-          <p className="text-lg font-bold tracking-tight">
-            Store<span className="text-primary">Scan</span>
+          <span className="site-brand-default">
+            <BrandLockup />
+          </span>
+          <span className="home-brand">
+            <span>
+              <QrMark className="size-5" />
+            </span>
+            StoreScan
+          </span>
+          <p className="mt-4 max-w-xs text-sm leading-6 text-muted">
+            Multi-store QR links, scan attribution, and analytics for Indian retailers.
+            <span className="site-footer-build"> This is an in-development build.</span>
           </p>
-          <p className="mt-2 max-w-xs text-sm text-muted">
-            Multi-store QR analytics for Indian retailers. This is an in-development build, not a
-            launched service.
-          </p>
+          <span className="site-foundation public-chip mt-4">Foundation build</span>
         </div>
 
         {groups.map((group) => (
@@ -56,8 +65,9 @@ export function SiteFooter() {
         ))}
       </div>
 
-      <div className="border-t border-line px-4 py-5 text-center text-xs text-muted">
-        StoreScan foundation build. Pricing and policies are drafts and are not published terms.
+      <div className="site-footer-note border-t border-line px-4 py-5 text-center text-xs leading-5 text-muted">
+        Plans, prices, policies and contact details are unverified in this build. Nothing here is an
+        offer or published term.
       </div>
     </footer>
   );
