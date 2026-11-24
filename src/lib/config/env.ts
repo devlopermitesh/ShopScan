@@ -50,7 +50,9 @@ export type EnvInput = Record<string, string | undefined>;
 export function cleanEnvValue(value: string | undefined): string | undefined {
   const trimmed = value?.trim();
   if (!trimmed) return undefined;
-  if (/^(REPLACE|CHANGEME|.*_REPLACE)$/i.test(trimmed)) return undefined;
+  if (/^(REPLACE|CHANGEME|REPLACE_ME|.*_(REPLACE|REPLACE_ME|CHANGEME))$/i.test(trimmed)) {
+    return undefined;
+  }
   return trimmed;
 }
 

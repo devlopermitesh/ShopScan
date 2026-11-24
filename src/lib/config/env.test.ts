@@ -8,6 +8,8 @@ describe("cleanEnvValue", () => {
     expect(cleanEnvValue("REPLACE")).toBeUndefined();
     expect(cleanEnvValue("pk_test_REPLACE")).toBeUndefined();
     expect(cleanEnvValue("sk_test_REPLACE")).toBeUndefined();
+    expect(cleanEnvValue("whsec_REPLACE_ME")).toBeUndefined();
+    expect(cleanEnvValue("whsec_abc_REPLACE_ME")).toBeUndefined();
   });
 
   it("keeps real-looking values", () => {

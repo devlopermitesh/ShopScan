@@ -14,7 +14,7 @@ function Controls() {
           </SignInButton>
           <SignUpButton mode="modal">
             <button type="button" className="btn-primary">
-              Start free trial
+              Get started
             </button>
           </SignUpButton>
         </div>

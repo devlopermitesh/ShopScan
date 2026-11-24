@@ -19,6 +19,8 @@
     "db:studio": "prisma studio",
     "db:seed:demo": "node scripts/seed-demo.mjs",
     "commitlint": "commitlint --edit",
+    "prebuild": "prisma generate",
+    "postinstall": "prisma generate",
     "prepare": "husky"
   },
   "dependencies": {

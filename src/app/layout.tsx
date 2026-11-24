@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
+import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { isClerkConfigured } from "@/lib/config/env";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: "StoreScan",
-  description: "Multi-store QR analytics. Foundation build — not a launched service.",
+  description:
+    "Multi-store QR codes and scan analytics for Indian retailers. In-development build, not a launched service.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -22,9 +24,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       )}
       <SiteHeader authEnabled={authEnabled} />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10">{children}</main>
-      <footer className="border-t border-line px-4 py-6 text-center text-sm text-muted">
-        StoreScan foundation build. Policies and pricing are not published yet.
-      </footer>
+      <SiteFooter />
     </>
   );
 
