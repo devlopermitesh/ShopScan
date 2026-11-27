@@ -36,6 +36,19 @@ describe("subscription access", () => {
     expect(check(new Date(now.getTime() - PAST_DUE_GRACE_PERIOD_MS))).toBe(false);
   });
 
+  it("denies Razorpay grace access when a failed event precedes trial or payment confirmation", () => {
+    const subscription = {
+      source: "RAZORPAY",
+      status: "PAST_DUE",
+      pastDueSince: now,
+      trialEnd: null,
+      currentPeriodEnd: null,
+    } as const;
+    expect(hasAccess({ subscription }, now)).toBe(false);
+    expect(hasAccess({ subscription: { ...subscription, trialEnd: now } }, now)).toBe(true);
+    expect(hasAccess({ subscription: { ...subscription, currentPeriodEnd: now } }, now)).toBe(true);
+  });
+
   it("returns empty entitlements for a company without a subscription", () => {
     expect(getEntitlements({ subscription: null })).toEqual({
       hasAccess: false,

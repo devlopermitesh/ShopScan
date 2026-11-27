@@ -454,14 +454,14 @@ export default function HomePage() {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <Image
-              src="/assets/home-retail-counter.jpg"
+              src="/assets/storescanboard1.png"
               width={284}
               height={190}
               alt="QR standee beside the card readers on a boutique checkout counter"
               className="home-photo"
             />
             <Image
-              src="/assets/home-cafe-counter.jpg"
+              src="/assets/storescanboard2.png"
               width={284}
               height={190}
               alt="Black QR standee on a café table"

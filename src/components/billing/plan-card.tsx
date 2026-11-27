@@ -15,6 +15,7 @@ export function ContactSales() {
 }
 
 export function PlanCard({
+  id,
   name,
   footprint,
   audience,
@@ -25,6 +26,7 @@ export function PlanCard({
   featured,
   action,
 }: {
+  id?: string;
   name: string;
   footprint: string;
   audience: string;
@@ -37,7 +39,8 @@ export function PlanCard({
 }) {
   return (
     <article
-      className={`flex min-w-0 flex-col rounded-card border bg-card p-5 text-ink shadow-sm sm:p-6 ${
+      id={id}
+      className={`flex min-w-0 scroll-mt-24 flex-col target:ring-2 target:ring-primary rounded-card border bg-card p-5 text-ink shadow-sm sm:p-6 ${
         featured ? "border-primary ring-1 ring-primary/25" : "border-line"
       }`}
     >

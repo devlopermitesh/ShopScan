@@ -1,5 +1,6 @@
 "use client";
 
+import { ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -15,7 +16,7 @@ export function PaymentConfirmation() {
     const deadline = Date.now() + POLL_TIMEOUT_MS;
 
     async function poll() {
-      while (!controller.signal.aborted && Date.now() < deadline) {
+      while (!controller.signal.aborted) {
         try {
           const response = await fetch("/api/v1/me", {
             cache: "no-store",
@@ -32,10 +33,11 @@ export function PaymentConfirmation() {
           // A request can fail while the confirmation is being delivered. Try again.
         }
         if (!controller.signal.aborted) {
-          await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+          const delayed = Date.now() >= deadline;
+          if (delayed) setTimedOut(true);
+          await new Promise((resolve) => setTimeout(resolve, delayed ? 10_000 : POLL_INTERVAL_MS));
         }
       }
-      if (!controller.signal.aborted) setTimedOut(true);
     }
 
     void poll();
@@ -43,14 +45,15 @@ export function PaymentConfirmation() {
   }, [attempt]);
 
   return (
-    <section className="card max-w-xl space-y-4 p-6">
+    <section className="card mx-auto max-w-xl space-y-4 p-6 sm:p-8">
+      <ShieldCheck aria-hidden="true" className="size-7 text-primary" />
       <h1 className="text-xl font-semibold">
-        {timedOut ? "Payment confirmation is taking longer" : "Confirming your payment…"}
+        {timedOut ? "Still waiting for authorization" : "Verifying your subscription…"}
       </h1>
       <p className="text-muted" role="status">
         {timedOut
-          ? "Check again for Razorpay’s confirmation before starting checkout again."
-          : "You’ll enter the Dashboard once Razorpay confirms your authorization."}
+          ? "Razorpay’s confirmation is taking longer. We’ll keep checking while this page is open."
+          : "Your workspace will open automatically when StoreScan receives and verifies Razorpay’s confirmation."}
       </p>
       {timedOut && (
         <button

@@ -16,7 +16,10 @@ type CheckoutOptions = {
   modal: { ondismiss: () => void };
 };
 
-type Checkout = new (options: CheckoutOptions) => { open: () => void };
+type Checkout = new (options: CheckoutOptions) => {
+  open: () => void;
+  on: (event: "payment.failed", handler: () => void) => void;
+};
 let checkoutScript: Promise<Checkout> | undefined;
 
 function loadCheckout() {
@@ -42,10 +45,14 @@ export function TrialButton({
   canManageBilling,
   planId,
   checkoutAvailable,
+  otherPlanPending = false,
+  resume = false,
 }: {
   canManageBilling: boolean;
   planId: string;
   checkoutAvailable: boolean;
+  otherPlanPending?: boolean;
+  resume?: boolean;
 }) {
   const router = useRouter();
   const tooltipId = useId();
@@ -65,7 +72,8 @@ export function TrialButton({
       const data = await response.json();
       if (!response.ok) throw new Error(data.error?.message || "Checkout could not start.");
 
-      new Razorpay({
+      let failed = false;
+      const checkout = new Razorpay({
         key: data.keyId,
         subscription_id: data.subscriptionId,
         name: "StoreScan",
@@ -74,10 +82,20 @@ export function TrialButton({
         modal: {
           ondismiss: () => {
             setOpening(false);
-            setNotice("Checkout was closed. You can resume it from this plan.");
+            setNotice(
+              failed
+                ? "Authorization failed. Resume checkout to try again."
+                : "Checkout closed. You can resume this plan.",
+            );
+            router.refresh();
           },
         },
-      }).open();
+      });
+      checkout.on("payment.failed", () => {
+        failed = true;
+        setNotice("Authorization failed. You can retry in Razorpay Checkout.");
+      });
+      checkout.open();
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Checkout could not start. Try again.");
       setOpening(false);
@@ -97,7 +115,7 @@ export function TrialButton({
           disabled
           aria-describedby={tooltipId}
         >
-          Start 14-day trial
+          Start 14-day free trial
         </button>
         <span
           id={tooltipId}
@@ -115,11 +133,14 @@ export function TrialButton({
       <button
         className={`w-full ${primaryButton}`}
         type="button"
-        disabled={opening || !checkoutAvailable}
+        disabled={opening || !checkoutAvailable || otherPlanPending}
         onClick={startTrial}
       >
-        {opening ? "Opening checkout…" : "Start 14-day trial"}
+        {opening ? "Opening checkout…" : resume ? "Resume checkout" : "Start 14-day free trial"}
       </button>
+      {otherPlanPending && (
+        <p className="mt-2 text-sm text-muted">Resume the open checkout on your selected plan.</p>
+      )}
       {!checkoutAvailable && <p className="mt-2 text-sm text-muted">Checkout unavailable</p>}
       {notice && (
         <p className="mt-2 text-sm text-muted" role="status">

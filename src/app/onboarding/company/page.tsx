@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
-import { OnboardingPlanCards } from "@/components/billing/onboarding-plan-cards";
+import { CompanyPlanSelection } from "@/components/billing/onboarding-plan-cards";
 import { QrMark } from "@/components/layout/qr-mark";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { getTenant } from "@/lib/auth/tenant";
@@ -126,7 +126,8 @@ async function CompanySetup({ searchParams }: { searchParams: SearchParams }) {
               Choose a plan for your stores
             </h1>
             <p className="text-sm leading-6 text-muted sm:text-base">
-              Compare plan allowances and preview pricing. Plan purchase is pending.
+              Start a 14-day free trial for your company. Choose a plan to authorize monthly
+              billing.
             </p>
           </header>
           {logoUploadFailed && (
@@ -137,7 +138,7 @@ async function CompanySetup({ searchParams }: { searchParams: SearchParams }) {
               Your company was saved, but the logo couldn’t be uploaded.
             </p>
           )}
-          <OnboardingPlanCards />
+          <CompanyPlanSelection onboarding />
           <OnboardingSignOut />
         </div>
       );

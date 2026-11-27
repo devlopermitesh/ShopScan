@@ -28,7 +28,19 @@ describe("trial button permissions", () => {
         checkoutAvailable: true,
       }),
     );
-    expect(markup).toContain("Start 14-day trial");
+    expect(markup).toContain("Start 14-day free trial");
     expect(markup).not.toMatch(/<button[^>]* disabled=""/);
+  });
+  it("lets the admin resume the selected plan and disables the other plan", () => {
+    const props = { canManageBilling: true, checkoutAvailable: true };
+    const selected = renderToStaticMarkup(
+      createElement(TrialButton, { ...props, planId: "starter", resume: true }),
+    );
+    const other = renderToStaticMarkup(
+      createElement(TrialButton, { ...props, planId: "growth", otherPlanPending: true }),
+    );
+    expect(selected).toContain("Resume checkout");
+    expect(selected).not.toMatch(/<button[^>]* disabled=""/);
+    expect(other).toMatch(/<button[^>]* disabled=""/);
   });
 });

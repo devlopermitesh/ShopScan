@@ -5,9 +5,8 @@ import { hasAccess } from "./access";
 import { lockCompany } from "./company-lock";
 import { BillingError } from "./errors";
 import { getRazorpay } from "./razorpay";
+import { CHECKOUT_VALIDITY_SECONDS, firstBillingTime } from "./trial-schedule";
 
-const DAY_SECONDS = 24 * 60 * 60;
-const TRIAL_DAYS = 14;
 const MONTHLY_CYCLES = 60;
 
 type BillingActor = Pick<TenantContext, "orgRole" | "companyId">;
@@ -54,8 +53,8 @@ export async function subscribe(
     }
   }
 
-  const startAt = Math.floor(now.getTime() / 1000) + TRIAL_DAYS * DAY_SECONDS;
-  const expiresAt = Math.floor(now.getTime() / 1000) + DAY_SECONDS;
+  const startAt = firstBillingTime(now);
+  const expiresAt = Math.floor(now.getTime() / 1000) + CHECKOUT_VALIDITY_SECONDS;
   const attemptId = randomUUID();
   const reserved = await prisma.$transaction(async (tx) => {
     await lockCompany(tx, companyId);

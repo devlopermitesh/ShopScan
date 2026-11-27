@@ -1,14 +1,31 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-export function CancelSubscription({ trial }: { trial: boolean }) {
+export function CancelSubscription({
+  trial,
+  pending = false,
+  accessUntil,
+}: {
+  trial: boolean;
+  pending?: boolean;
+  accessUntil?: string;
+}) {
   const router = useRouter();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [requested, setRequested] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!pending || !trial) return;
+    // Trial cancellations take effect at Razorpay immediately. Refresh the receipt-backed status.
+    const timers = [2500, 7500, 20000, 60000].map((delay) =>
+      window.setTimeout(() => router.refresh(), delay),
+    );
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, [pending, trial, router]);
 
   async function cancel() {
     setError("");
@@ -27,6 +44,7 @@ export function CancelSubscription({ trial }: { trial: boolean }) {
     }
   }
 
+  if (pending) return null;
   if (requested) return <p role="status">Cancellation requested.</p>;
   if (!confirming) {
     return (
@@ -39,7 +57,7 @@ export function CancelSubscription({ trial }: { trial: boolean }) {
     <div className="space-y-2">
       <p className="text-sm text-muted">
         {trial
-          ? "Cancel before the first charge. Your trial access continues until its end date."
+          ? `Cancel before the first charge. Your trial access continues until ${accessUntil ?? "its end date"}.`
           : "Request cancellation at the end of the current billing cycle."}
       </p>
       <div className="flex flex-wrap gap-2">

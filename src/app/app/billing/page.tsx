@@ -1,14 +1,12 @@
 import { connection } from "next/server";
+import { CalendarDays, CreditCard } from "lucide-react";
 import { Suspense } from "react";
 import { CancelSubscription } from "@/components/billing/cancel-subscription";
+import { billingDate as formatDate } from "@/features/billing/trial-schedule";
 import type { SubStatus } from "@/generated/prisma/client";
 import { authorizeWorkspacePage } from "@/lib/auth/workspace-page";
 import { getPrisma } from "@/lib/db/client";
 
-const formatDate = new Intl.DateTimeFormat("en-IN", {
-  dateStyle: "long",
-  timeZone: "Asia/Kolkata",
-});
 const labels = {
   NONE: "No subscription",
   PENDING: "Awaiting authorization",
@@ -51,13 +49,29 @@ async function BillingDetails() {
   const canCancel =
     subscription.source === "RAZORPAY" &&
     subscription.providerSubId &&
-    !cancellationRequested &&
     subscription.status !== "CANCELED" &&
     auth.context.permissions.includes("billing:manage");
-  const nextCharge = cancellationRequested ? null : subscription.nextChargeAt;
+  const canceled = subscription.status === "CANCELED";
+  const trialing = subscription.status === "TRIALING";
+  const nextCharge =
+    canceled || cancellationRequested
+      ? null
+      : (subscription.nextChargeAt ?? (trialing ? subscription.trialEnd : null));
+  const endsAt = trialing ? subscription.trialEnd : subscription.currentPeriodEnd;
+  const daysLeft =
+    trialing && subscription.trialEnd
+      ? Math.max(
+          0,
+          Math.ceil((subscription.trialEnd.getTime() - new Date().getTime()) / 86_400_000),
+        )
+      : null;
 
   return (
     <div className="workspace-card workspace-pad space-y-5">
+      <div className="flex items-center gap-2 text-lg font-semibold">
+        <CreditCard aria-hidden="true" className="size-5 text-primary" />
+        Company subscription
+      </div>
       <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <dt className="text-sm text-muted">Plan</dt>
@@ -65,23 +79,36 @@ async function BillingDetails() {
         </div>
         <div>
           <dt className="text-sm text-muted">Status</dt>
-          <dd>{labels[subscription.status]}</dd>
+          <dd>{cancellationRequested ? "Cancellation requested" : labels[subscription.status]}</dd>
         </div>
         <div>
-          <dt className="text-sm text-muted">Trial ends</dt>
-          <dd>{subscription.trialEnd ? formatDate.format(subscription.trialEnd) : "—"}</dd>
+          <dt className="text-sm text-muted">Trial remaining</dt>
+          <dd>{daysLeft !== null ? `${daysLeft} ${daysLeft === 1 ? "day" : "days"}` : "—"}</dd>
         </div>
         <div>
-          <dt className="text-sm text-muted">Next charge</dt>
+          <dt className="text-sm text-muted">Next billing date</dt>
           <dd>{nextCharge ? formatDate.format(nextCharge) : "—"}</dd>
         </div>
       </dl>
-      {cancellationRequested && (
-        <p role="status" className="text-sm text-muted">
-          Cancellation requested.
+      {(cancellationRequested || canceled) && (
+        <p
+          role="status"
+          className="flex items-start gap-2 rounded-control border border-line p-3 text-sm text-muted"
+        >
+          <CalendarDays aria-hidden="true" className="size-4 shrink-0" />
+          <span>
+            {canceled ? "Cancellation confirmed." : "Razorpay received your cancellation request."}{" "}
+            {endsAt && `Workspace access continues until ${formatDate.format(endsAt)}.`}
+          </span>
         </p>
       )}
-      {canCancel && <CancelSubscription trial={subscription.status === "TRIALING"} />}
+      {canCancel && (
+        <CancelSubscription
+          trial={trialing}
+          pending={Boolean(cancellationRequested)}
+          accessUntil={endsAt ? formatDate.format(endsAt) : undefined}
+        />
+      )}
     </div>
   );
 }

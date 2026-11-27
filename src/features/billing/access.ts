@@ -18,7 +18,8 @@ export type SubscriptionAccess = Prisma.SubscriptionGetPayload<{
 
 interface CompanyAccess {
   subscription:
-    | (Pick<SubscriptionAccess, "status" | "pastDueSince"> & { currentPeriodEnd?: Date | null })
+    | (Pick<SubscriptionAccess, "status" | "pastDueSince"> &
+        Partial<Pick<SubscriptionAccess, "source" | "trialEnd" | "currentPeriodEnd">>)
     | null;
 }
 
@@ -34,6 +35,14 @@ export function hasAccess(company: CompanyAccess, now = new Date()): boolean {
       return Boolean(subscription.currentPeriodEnd && now < subscription.currentPeriodEnd);
     case "PAST_DUE": {
       if (!subscription.pastDueSince) return false;
+      // Grace extends an established entitlement. A first failed mandate cannot start one.
+      if (
+        subscription.source === "RAZORPAY" &&
+        !subscription.trialEnd &&
+        !subscription.currentPeriodEnd
+      ) {
+        return false;
+      }
       const elapsed = now.getTime() - subscription.pastDueSince.getTime();
       return elapsed >= 0 && elapsed < PAST_DUE_GRACE_PERIOD_MS;
     }
