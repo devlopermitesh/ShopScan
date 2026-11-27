@@ -14,7 +14,7 @@ Based on existing StoreScan Figma mobile flow (11 base screens expanded with sta
 Sticky top nav (Features, Pricing, About, Contact, Sign in, Start free trial); hero **Know which store brings the crowd**; dashboard preview; product education showing real printed QR applications, leaderboard, how it works in 3 steps, final CTA, footer with policies. One acrylic standee can hold four calibrated channel codes; show realistic applications (counter standee, sticker, bag tag, shelf tent), not fake QR placeholders on production assets. Never put fabricated testimonials or traction claims live.
 
 ## Dashboard composition
-Persistent desktop sidebar Overview / Stores / Links / Settings; account tile; header theme toggle. Tables and charts should be readable; responsive collapse to mobile bottom navigation. URL query params for date/channel filters; empty/loading/error states, focus trapping for overlays, proper keyboard navigation, toasts that are announced accessibly.
+Persistent desktop sidebar Dashboard / Stores / Links / Settings; account tile; header theme toggle. Tables and charts should be readable; responsive collapse to mobile bottom navigation. URL query params for date/channel filters; empty/loading/error states, focus trapping for overlays, proper keyboard navigation, toasts that are announced accessibly.
 
 ## Key overlays/states
 Compare picker; comparison result (Ghansoli vs Ghatkopar mockup); Edit Link Modal; Add Store Modal; Copied short link toast; Store added confirmation; No matching stores; empty overview; Forgot/reset password. Design fixtures should be replaced with DB data.

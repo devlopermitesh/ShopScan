@@ -13,6 +13,7 @@ export interface QrMeta {
   id: string;
   storeId: string;
   channel: Channel;
+  active?: boolean;
 }
 
 export interface AnalyticsMetadata {
@@ -53,6 +54,7 @@ export interface AnalyticsSummary {
   byQrCode: QrSlice[];
   byDevice: DeviceSlice[];
   byHour: HourSlice[];
+  byQrDay?: Array<DailyPoint & { qrCodeId: string }>;
 }
 
 export interface SummarizeParams {
@@ -60,6 +62,7 @@ export interface SummarizeParams {
   range: BusinessDateRange;
   channel?: Channel;
   storeId?: string;
+  includeQrDaily?: boolean;
 }
 
 export interface AnalyticsRepository {
@@ -76,6 +79,7 @@ export interface StoreRow extends Totals {
   previous: Totals;
   changePct: number;
   channelMix: ChannelSlice[];
+  activeQrCount?: number;
 }
 
 export interface StoreList {
@@ -116,6 +120,7 @@ export interface StoreDetailResult {
   rank: number | null;
   dailySeries: DailyPoint[];
   channels: ChannelSlice[];
+  channelTrends: Array<{ channel: Channel; scans: DailyPoint[]; changePct: number }>;
   byHour: HourSlice[];
   deviceSplit: DeviceSlice[];
 }

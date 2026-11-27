@@ -48,15 +48,8 @@ export async function processClerkWebhook(
   let record: WebhookInboxRecord | null = null;
 
   try {
-    const existing = await deps.inbox.findByProviderEventId(providerEventId);
-    if (existing && existing.state !== "FAILED") {
-      return { status: "duplicate" };
-    }
-
-    if (existing) {
-      await deps.inbox.resetPending(existing.id);
-      record = existing;
-    } else {
+    record = await deps.inbox.findByProviderEventId(providerEventId);
+    if (!record) {
       record = await deps.inbox.createPending({
         providerEventId,
         eventType: input.event.type,
@@ -67,8 +60,10 @@ export async function processClerkWebhook(
           deliveryId: input.providerEventId,
         },
       });
-      if (!record) return { status: "duplicate" };
+      record ??= await deps.inbox.findByProviderEventId(providerEventId);
     }
+    if (!record) throw new Error("Could not read the Clerk inbox event");
+    if (record.processedAt) return { status: "duplicate" };
 
     if (company) {
       await deps.companies.upsertFromOrganization(company);

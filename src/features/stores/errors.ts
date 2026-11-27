@@ -1,6 +1,16 @@
-import { apiError } from "@/lib/api/response";
+import { apiError, type ApiErrorCode } from "@/lib/api/response";
 import { InvalidCursorError } from "./types";
-import { StoreServiceError } from "./service";
+
+export class StoreServiceError extends Error {
+  constructor(
+    readonly code: ApiErrorCode,
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = "StoreServiceError";
+  }
+}
 
 export function storeErrorResponse(error: unknown): Response {
   if (error instanceof StoreServiceError) {

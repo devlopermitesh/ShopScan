@@ -1,4 +1,5 @@
 import { Prisma } from "@/generated/prisma/client";
+import { DEFAULT_CHANNELS } from "@/features/qr/channels";
 import { getPrisma } from "@/lib/db/client";
 import type {
   ClerkWebhookCompanyRepository,
@@ -62,13 +63,6 @@ export const prismaClerkWebhookInboxRepository: ClerkWebhookInboxRepository = {
     }
   },
 
-  async resetPending(id) {
-    await getPrisma().paymentEvent.update({
-      where: { id },
-      data: { state: "PENDING", processedAt: null, errorMessage: null },
-    });
-  },
-
   async markProcessed(id) {
     await getPrisma().paymentEvent.update({
       where: { id },
@@ -77,8 +71,8 @@ export const prismaClerkWebhookInboxRepository: ClerkWebhookInboxRepository = {
   },
 
   async markFailed(id, errorMessage) {
-    await getPrisma().paymentEvent.update({
-      where: { id },
+    await getPrisma().paymentEvent.updateMany({
+      where: { id, processedAt: null },
       data: { state: "FAILED", errorMessage: errorMessage.slice(0, 500) },
     });
   },
@@ -88,7 +82,7 @@ export const prismaClerkWebhookCompanyRepository: ClerkWebhookCompanyRepository 
   async upsertFromOrganization({ clerkOrgId, name }) {
     await getPrisma().company.upsert({
       where: { clerkOrgId },
-      create: { clerkOrgId, name },
+      create: { clerkOrgId, name, qrChannels: [...DEFAULT_CHANNELS] },
       update: { name },
     });
   },

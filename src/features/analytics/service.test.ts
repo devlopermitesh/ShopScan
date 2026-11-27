@@ -9,6 +9,7 @@ import {
   getChannelDetail,
   getOverview,
   getStoreDetail,
+  getStoreDirectory,
   listAnalyticsStores,
   type AnalyticsServiceDeps,
 } from "./service";
@@ -135,6 +136,7 @@ function makeContext(
     clerkOrgId: "org-1",
     name: "DEMO Company",
     reportEmail: null,
+    qrChannels: ["INSTAGRAM", "FACEBOOK", "GOOGLE_REVIEW", "WEBSITE"],
     timezone: "Asia/Kolkata",
     createdAt: new Date("2026-01-01T00:00:00Z"),
     updatedAt: new Date("2026-01-01T00:00:00Z"),
@@ -226,6 +228,17 @@ describe("analytics service", () => {
     const most = await listAnalyticsStores(makeContext(), { ...base, sort: "most" }, deps);
     expect(most.items[0].storeId).toBe("store-alpha");
     expect(most.nextCursor).toBe("store-beta");
+    const next = await listAnalyticsStores(
+      makeContext(),
+      { ...base, cursor: most.nextCursor ?? undefined },
+      deps,
+    );
+    expect(next.items.map((row) => row.storeId)).toEqual(["store-beta"]);
+    expect(next.nextCursor).toBeNull();
+
+    const directory = await getStoreDirectory(makeContext(), base, 2, deps);
+    expect(directory).toMatchObject({ page: 2, pageCount: 2, total: 2, start: 1, maximum: 13 });
+    expect(directory.items.map((row) => row.storeId)).toEqual(["store-beta"]);
 
     const least = await listAnalyticsStores(makeContext(), { ...base, sort: "least" }, deps);
     expect(least.items[0].storeId).toBe("store-beta");
@@ -265,6 +278,18 @@ describe("analytics service", () => {
     );
     expect(comparison.left.totals.humanScans).toBe(13);
     expect(comparison.right.totals.humanScans).toBe(1);
+  });
+
+  it("limits channel exports to the selected channel and uses its previous-period volume", async () => {
+    const { repository } = fakeRepository(dataset());
+    const exported = await exportAnalytics(
+      makeContext(),
+      { ...query, channel: "instagram", sort: "most" },
+      makeDeps(repository),
+    );
+
+    expect(exported.body).toContain('"INSTAGRAM","11","9","4","125"');
+    expect(exported.body).not.toContain('"FACEBOOK"');
   });
 
   it("escapes CSV text and labels estimated human scans", async () => {

@@ -3,12 +3,12 @@ import { analyticsErrorResponse } from "@/features/analytics/errors";
 import { exportQuerySchema } from "@/features/analytics/schemas";
 import { exportAnalytics } from "@/features/analytics/service";
 import { parseQuery } from "@/lib/api/validation";
-import { authorize } from "@/lib/auth/context";
+import { authorizeWorkspace } from "@/lib/auth/context";
 
 export async function GET(request: Request) {
   await connection();
 
-  const auth = await authorize("reports:export");
+  const auth = await authorizeWorkspace("reports:export");
   if (!auth.ok) return auth.response;
 
   const query = parseQuery(request, exportQuerySchema);

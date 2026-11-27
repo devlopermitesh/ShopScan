@@ -33,12 +33,19 @@ enum DeviceType {
 }
 
 enum SubStatus {
+  NONE
   PENDING
   TRIALING
   ACTIVE
   PAST_DUE
   CANCELED
   EXPIRED
+  PAUSED
+}
+
+enum SubscriptionSource {
+  RAZORPAY
+  ACCESS_CODE
 }
 
 enum WebhookState {
@@ -48,20 +55,21 @@ enum WebhookState {
 }
 
 model Company {
-  id          String         @id @default(cuid())
-  clerkOrgId  String         @unique
-  name        String
-  reportEmail String?
-  timezone    String         @default("Asia/Kolkata")
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
-  stores      Store[]
-  qrCodes     QRCode[]
-  scans       Scan[]
-  scanDaily   ScanDaily[]
+  id           String        @id @default(cuid())
+  clerkOrgId   String        @unique
+  name         String
+  reportEmail  String?
+  timezone     String        @default("Asia/Kolkata")
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  stores       Store[]
+  qrCodes      QRCode[]
+  scans        Scan[]
+  scanDaily    ScanDaily[]
+  qrChannels   Channel[]     @default([INSTAGRAM, FACEBOOK, GOOGLE_REVIEW, WEBSITE])
   subscription Subscription?
   integrations Integration[]
-  auditLogs   AuditLog[]
+  auditLogs    AuditLog[]
 
   @@index([createdAt])
 }
@@ -162,19 +170,27 @@ model Plan {
 /// Exactly one current Subscription per Company; history lives in PaymentEvent
 /// (and a dedicated history table should be added if business requires it).
 model Subscription {
-  id               String    @id @default(cuid())
-  companyId        String    @unique
-  planId           String
-  provider         String    @default("razorpay")
-  providerSubId    String?   @unique
-  status           SubStatus @default(PENDING)
-  trialEnd         DateTime?
-  currentPeriodEnd DateTime?
-  canceledAt       DateTime?
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
-  company          Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  plan             Plan      @relation(fields: [planId], references: [id])
+  id                String             @id @default(cuid())
+  companyId         String             @unique
+  planId            String
+  provider          String             @default("razorpay")
+  providerSubId     String?            @unique
+  status            SubStatus          @default(NONE)
+  source            SubscriptionSource @default(RAZORPAY)
+  pastDueSince      DateTime?
+  trialEnd          DateTime?
+  currentPeriodEnd  DateTime?
+  canceledAt        DateTime?
+  nextChargeAt      DateTime?
+  cancelRequestedAt DateTime?
+  checkoutAttemptId String?
+  checkoutExpiresAt DateTime?
+  providerEventAt   DateTime?
+  providerPaidCount Int                @default(0)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  company           Company            @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  plan              Plan               @relation(fields: [planId], references: [id])
 
   @@index([companyId, status])
 }
@@ -192,6 +208,7 @@ model PaymentEvent {
   errorMessage    String?
 
   @@index([providerSubId, receivedAt])
+  @@index([provider, processedAt, receivedAt])
 }
 
 model Integration {

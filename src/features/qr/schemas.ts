@@ -15,6 +15,7 @@ export const listQrCodesQuerySchema = z.object({
 
 export const qrDownloadQuerySchema = z.object({
   format: z.enum(["svg", "png"]).default("svg"),
+  preview: z.literal("1").optional(),
 });
 
 export type UpdateQrCodeInput = z.infer<typeof updateQrCodeSchema>;

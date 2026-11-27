@@ -3,7 +3,7 @@ import { isClerkConfigured } from "@/lib/config/env";
 
 export interface SessionContext {
   userId: string;
-  /** Verified Clerk active organization. Null until the user selects one. */
+  /** Verified Clerk active organization. Null until the company is activated. */
   orgId: string | null;
   orgRole: string | null;
   orgSlug: string | null;

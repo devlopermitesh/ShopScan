@@ -14,6 +14,7 @@ function makeContext(id: string, permissions: readonly Permission[]): TenantCont
     clerkOrgId: `org_${id}`,
     name: `Company ${id}`,
     reportEmail: null,
+    qrChannels: ["INSTAGRAM", "FACEBOOK", "GOOGLE_REVIEW", "WEBSITE"],
     timezone: "Asia/Kolkata",
     createdAt: new Date("2026-01-01T00:00:00Z"),
     updatedAt: new Date("2026-01-01T00:00:00Z"),

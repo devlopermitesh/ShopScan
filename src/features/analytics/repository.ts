@@ -65,12 +65,15 @@ export const prismaAnalyticsRepository: AnalyticsRepository = {
       }),
       getPrisma().qRCode.findMany({
         where: { companyId },
-        select: { id: true, storeId: true, channel: true },
+        select: { id: true, storeId: true, channel: true, status: true },
         orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       }),
     ]);
 
-    return { stores, qrCodes };
+    return {
+      stores,
+      qrCodes: qrCodes.map(({ status, ...qr }) => ({ ...qr, active: status === "ACTIVE" })),
+    };
   },
 
   async findStore(companyId, storeId) {
@@ -95,7 +98,7 @@ export const prismaAnalyticsRepository: AnalyticsRepository = {
       qrCode: { is: qrWhere },
     };
 
-    const [byDateRows, byQrRows, byDeviceRows, byHour] = await Promise.all([
+    const [byDateRows, byQrRows, byDeviceRows, byHour, byQrDayRows] = await Promise.all([
       getPrisma().scanDaily.groupBy({
         by: ["date"],
         where: dailyWhere,
@@ -113,6 +116,13 @@ export const prismaAnalyticsRepository: AnalyticsRepository = {
         _sum: { rawHits: true, humanScans: true },
       }),
       hourlyDistribution(params),
+      params.includeQrDaily
+        ? getPrisma().scanDaily.groupBy({
+            by: ["qrCodeId", "date"],
+            where: dailyWhere,
+            _sum: { rawHits: true, humanScans: true },
+          })
+        : [],
     ]);
 
     const byDate: DailyPoint[] = byDateRows.map((row) => ({
@@ -128,6 +138,16 @@ export const prismaAnalyticsRepository: AnalyticsRepository = {
       ...totals(row._sum),
     }));
 
-    return { byDate, byQrCode, byDevice, byHour };
+    return {
+      byDate,
+      byQrCode,
+      byDevice,
+      byHour,
+      byQrDay: byQrDayRows.map((row) => ({
+        qrCodeId: row.qrCodeId,
+        date: row.date.toISOString().slice(0, 10),
+        ...totals(row._sum),
+      })),
+    };
   },
 };

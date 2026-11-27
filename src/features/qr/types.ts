@@ -42,7 +42,7 @@ export interface QrCodeRepository {
     companyId: string;
     storeId?: string;
     search?: string;
-    limit?: number;
+    limit?: number | null;
   }): Promise<QrCodeWithStore[]>;
   findById(params: { companyId: string; qrCodeId: string }): Promise<QrCodeWithStore | null>;
   findForRedirect(slug: string): Promise<RedirectRecord | null>;

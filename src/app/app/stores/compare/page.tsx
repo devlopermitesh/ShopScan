@@ -7,7 +7,7 @@ import {
   compareStores,
   listStoreOptions,
 } from "@/features/analytics/service";
-import { authorize } from "@/lib/auth/context";
+import { authorizeWorkspacePage } from "@/lib/auth/workspace-page";
 import { flattenSearchParams } from "@/lib/search-params";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -15,12 +15,12 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 export default async function ComparePage({ searchParams }: { searchParams: SearchParams }) {
   await connection();
 
-  const auth = await authorize("reports:read");
+  const auth = await authorizeWorkspacePage("reports:read");
   if (!auth.ok) {
     return (
-      <section className="space-y-5">
-        <h1 className="text-2xl font-semibold">Compare stores</h1>
-        <div className="card p-6">
+      <section className="workspace-stack">
+        <h1 className="workspace-title">Compare stores</h1>
+        <div className="workspace-card workspace-pad">
           <p className="text-sm text-muted">DEMO — connect Clerk and Neon to compare stores.</p>
         </div>
       </section>
@@ -51,7 +51,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Sear
   }
 
   const picker = (
-    <form method="get" className="card flex flex-wrap items-end gap-3 p-4">
+    <form method="get" className="workspace-card workspace-filter-form">
       <input type="hidden" name="range" value={state.range} />
       <input type="hidden" name="channel" value={state.channel} />
       {state.range === "custom" && state.from ? (
@@ -62,11 +62,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Sear
       ) : null}
       <label className="flex min-w-44 flex-1 flex-col gap-1 text-sm">
         First store
-        <select
-          name="left"
-          defaultValue={state.left ?? options[0]?.id}
-          className="min-h-11 rounded-control border border-line bg-card px-3"
-        >
+        <select name="left" defaultValue={state.left ?? options[0]?.id} className="workspace-field">
           {options.map((option) => (
             <option key={option.id} value={option.id}>
               {option.name}
@@ -78,8 +74,11 @@ export default async function ComparePage({ searchParams }: { searchParams: Sear
         Second store
         <select
           name="right"
-          defaultValue={state.right ?? options[1]?.id ?? options[0]?.id}
-          className="min-h-11 rounded-control border border-line bg-card px-3"
+          defaultValue={
+            state.right ??
+            options.find((option) => option.id !== (state.left ?? options[0]?.id))?.id
+          }
+          className="workspace-field"
         >
           {options.map((option) => (
             <option key={option.id} value={option.id}>
@@ -88,16 +87,16 @@ export default async function ComparePage({ searchParams }: { searchParams: Sear
           ))}
         </select>
       </label>
-      <button type="submit" className="btn-primary">
+      <button type="submit" className="workspace-button workspace-button-primary">
         Compare
       </button>
     </form>
   );
 
   return (
-    <section className="space-y-5">
+    <section className="workspace-stack">
       <header>
-        <h1 className="text-2xl font-semibold">Compare stores</h1>
+        <h1 className="workspace-title">Compare stores</h1>
         <p className="mt-1 text-sm text-muted">
           Side-by-side estimated human scans for the selected Asia/Kolkata range.
         </p>
@@ -107,9 +106,11 @@ export default async function ComparePage({ searchParams }: { searchParams: Sear
       {picker}
 
       {status === "invalid" ? (
-        <div className="card p-6 text-sm text-muted">Choose two different stores to compare.</div>
+        <div className="workspace-card workspace-pad text-sm text-muted">
+          Choose two different stores to compare.
+        </div>
       ) : status !== "ok" || !comparison ? (
-        <div className="card p-6 text-sm text-muted" role="alert">
+        <div className="workspace-card workspace-pad text-sm text-muted" role="alert">
           {status === "missing"
             ? "One of the stores was not found in this organization."
             : "Comparison could not be loaded. Please retry."}

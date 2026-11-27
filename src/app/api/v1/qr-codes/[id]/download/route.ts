@@ -4,14 +4,14 @@ import { renderQrImage } from "@/features/qr/image";
 import { qrDownloadQuerySchema } from "@/features/qr/schemas";
 import { getQrCodeForDownload } from "@/features/qr/service";
 import { parseQuery } from "@/lib/api/validation";
-import { authorize } from "@/lib/auth/context";
+import { authorizeWorkspace } from "@/lib/auth/context";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
 export async function GET(request: Request, { params }: RouteContext) {
   await connection();
 
-  const auth = await authorize("links:read");
+  const auth = await authorizeWorkspace("links:read");
   if (!auth.ok) return auth.response;
 
   const query = parseQuery(request, qrDownloadQuerySchema);
@@ -28,7 +28,7 @@ export async function GET(request: Request, { params }: RouteContext) {
     return new Response(body, {
       headers: {
         "content-type": image.contentType,
-        "content-disposition": `attachment; filename="${filename}"`,
+        "content-disposition": `${query.data.preview ? "inline" : "attachment"}; filename="${filename}"`,
         "cache-control": "no-store",
         "x-content-type-options": "nosniff",
       },

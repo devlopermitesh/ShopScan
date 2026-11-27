@@ -43,6 +43,16 @@ export async function listQrCodes(
   return rows.map(toQrCodeView);
 }
 
+export async function listWorkspaceQrCodes(
+  context: TenantContext,
+  storeId?: string,
+  deps: QrServiceDeps = defaultQrDeps,
+): Promise<QrCodeView[]> {
+  assertPermission(context, "links:read");
+  const rows = await deps.qrCodes.list({ companyId: context.companyId, storeId, limit: null });
+  return rows.map(toQrCodeView);
+}
+
 export async function getQrCodeForDownload(
   context: TenantContext,
   qrCodeId: string,

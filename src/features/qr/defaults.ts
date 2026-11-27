@@ -1,5 +1,5 @@
-import { Prisma, QRStatus } from "@/generated/prisma/client";
-import { DEFAULT_QR_STATUS, buildDemoDestinationUrl, CHANNEL_DEFINITIONS } from "./channels";
+import { type Channel, type Prisma, QRStatus } from "@/generated/prisma/client";
+import { DEFAULT_QR_STATUS, buildDemoDestinationUrl, DEFAULT_CHANNELS } from "./channels";
 import { validateDestinationUrl } from "./destination";
 import { generateQrSlug } from "./slug";
 
@@ -11,8 +11,9 @@ import { generateQrSlug } from "./slug";
 export function createDefaultQrRows(input: {
   companyId: string;
   storeId: string;
+  channels?: readonly Channel[];
 }): Prisma.QRCodeCreateManyInput[] {
-  return CHANNEL_DEFINITIONS.map(({ channel }) => ({
+  return (input.channels ?? DEFAULT_CHANNELS).map((channel) => ({
     companyId: input.companyId,
     storeId: input.storeId,
     channel,

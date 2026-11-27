@@ -1,22 +1,32 @@
+import Link from "next/link";
 import { connection } from "next/server";
-import { authorize } from "@/lib/auth/context";
+import { authorizeWorkspacePage } from "@/lib/auth/workspace-page";
 
 export default async function SettingsPage() {
   await connection();
 
-  const auth = await authorize("reports:read");
+  const auth = await authorizeWorkspacePage("reports:read");
   const canExport = auth.ok && auth.context.permissions.includes("reports:export");
 
   return (
-    <section className="space-y-5">
+    <section className="workspace-stack">
       <header>
-        <h1 className="text-2xl font-semibold">Settings</h1>
+        <h1 className="workspace-title">Settings</h1>
         <p className="mt-1 text-sm text-muted">
           Company profile and team management arrive in a later phase.
         </p>
       </header>
 
-      <div className="card p-6">
+      {auth.ok && auth.context.permissions.includes("billing:read") && (
+        <div className="workspace-card workspace-pad">
+          <h2 className="text-lg font-semibold">Billing</h2>
+          <Link className="workspace-button mt-4" href="/app/billing">
+            Manage subscription
+          </Link>
+        </div>
+      )}
+
+      <div className="workspace-card workspace-pad">
         <h2 className="text-lg font-semibold">Company</h2>
         {auth.ok ? (
           <dl className="mt-4 space-y-2 text-sm">
@@ -40,7 +50,7 @@ export default async function SettingsPage() {
         )}
       </div>
 
-      <div className="card p-6">
+      <div className="workspace-card workspace-pad">
         <h2 className="text-lg font-semibold">Reports</h2>
         <p className="mt-2 text-sm text-muted">
           CSV rows are scoped to this organization and use the same date and channel filters as the
@@ -49,7 +59,7 @@ export default async function SettingsPage() {
         {canExport ? (
           <a
             href="/api/v1/reports/export?range=30d&channel=all"
-            className="btn-primary mt-4 inline-flex items-center"
+            className="workspace-button workspace-button-primary mt-4"
           >
             Export 30-day CSV
           </a>

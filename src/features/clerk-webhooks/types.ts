@@ -32,7 +32,6 @@ export interface ClerkWebhookInboxRepository {
   findByProviderEventId(providerEventId: string): Promise<WebhookInboxRecord | null>;
   /** Returns null when another invocation already claimed this provider event ID. */
   createPending(input: CreateWebhookInboxInput): Promise<WebhookInboxRecord | null>;
-  resetPending(id: string): Promise<void>;
   markProcessed(id: string): Promise<void>;
   markFailed(id: string, errorMessage: string): Promise<void>;
 }

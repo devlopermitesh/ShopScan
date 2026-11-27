@@ -1,5 +1,6 @@
-import { Show, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
+import { Show, SignInButton, SignUpButton } from "@clerk/nextjs";
 import { Suspense } from "react";
+import { AccountMenu } from "./account-menu";
 
 function Controls() {
   return (
@@ -8,26 +9,26 @@ function Controls() {
       fallback={
         <div className="flex items-center gap-2">
           <SignInButton mode="modal">
-            <button type="button" className="nav-link">
+            <button type="button" className="nav-link site-auth-sign-in">
               Sign in
             </button>
           </SignInButton>
-          <SignUpButton mode="modal">
-            <button type="button" className="btn-primary">
+          <SignUpButton mode="modal" forceRedirectUrl="/app">
+            <button type="button" className="btn-primary site-auth-sign-up">
               Get started
             </button>
           </SignUpButton>
         </div>
       }
     >
-      <UserButton />
+      <AccountMenu />
     </Show>
   );
 }
 
 export function AuthControls({ enabled }: { enabled: boolean }) {
   if (!enabled) {
-    return <span className="text-sm text-muted">Sign-in unavailable (DEMO)</span>;
+    return <span className="text-xs text-muted">Demo mode</span>;
   }
 
   return (

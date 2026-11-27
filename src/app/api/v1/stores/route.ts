@@ -1,13 +1,15 @@
+import { connection } from "next/server";
 import { Prisma } from "@/generated/prisma/client";
 import { storeErrorResponse } from "@/features/stores/errors";
 import { createStoreSchema, listStoresQuerySchema } from "@/features/stores/schemas";
 import { createStore, listStores } from "@/features/stores/service";
 import { apiError } from "@/lib/api/response";
 import { parseJsonBody, parseQuery } from "@/lib/api/validation";
-import { authorize } from "@/lib/auth/context";
+import { authorizeWorkspace } from "@/lib/auth/context";
 
 export async function GET(request: Request) {
-  const auth = await authorize("reports:read");
+  await connection();
+  const auth = await authorizeWorkspace("reports:read");
   if (!auth.ok) return auth.response;
 
   const query = parseQuery(request, listStoresQuerySchema);
@@ -21,7 +23,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const auth = await authorize("stores:write");
+  await connection();
+  const auth = await authorizeWorkspace("stores:write");
   if (!auth.ok) return auth.response;
 
   const body = await parseJsonBody(request, createStoreSchema);

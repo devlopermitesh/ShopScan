@@ -1,20 +1,11 @@
 import type { Permission } from "@/features/auth/permissions";
-import type { ApiErrorCode } from "@/lib/api/response";
 import type { TenantContext } from "@/lib/auth/context";
+import { StoreServiceError } from "./errors";
 import { prismaStoreRepository } from "./repository";
 import type { CreateStoreInput, ListStoresQuery, UpdateStoreInput } from "./schemas";
 import type { Store, StoreCreationResult, StoreListResult, StoreRepository } from "./types";
 
-export class StoreServiceError extends Error {
-  constructor(
-    readonly code: ApiErrorCode,
-    message: string,
-    readonly status: number,
-  ) {
-    super(message);
-    this.name = "StoreServiceError";
-  }
-}
+export { StoreServiceError } from "./errors";
 
 export interface StoreServiceDeps {
   stores: StoreRepository;

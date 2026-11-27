@@ -39,7 +39,7 @@ export const prismaQrCodeRepository: QrCodeRepository = {
       },
       include: { store: { select: STORE_SELECT } },
       orderBy: [{ createdAt: "asc" as const }, { id: "asc" as const }],
-      take: params.limit ?? 200,
+      take: params.limit === null ? undefined : (params.limit ?? 200),
     });
   },
 

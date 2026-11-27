@@ -9,12 +9,19 @@ export interface ChannelDefinition {
 }
 
 /** Fixed order used by default creation and the Links UI. */
-export const CHANNEL_DEFINITIONS: readonly ChannelDefinition[] = [
+export const DEFAULT_CHANNELS = [
   Channel.INSTAGRAM,
   Channel.FACEBOOK,
   Channel.GOOGLE_REVIEW,
   Channel.WEBSITE,
-].map((channel) => ({ channel, ...CHANNEL_META[channel] }));
+] as const;
+
+export const CHANNEL_DEFINITIONS: readonly ChannelDefinition[] = DEFAULT_CHANNELS.map(
+  (channel) => ({
+    channel,
+    ...CHANNEL_META[channel],
+  }),
+);
 
 const BY_CHANNEL = new Map(CHANNEL_DEFINITIONS.map((item) => [item.channel, item]));
 

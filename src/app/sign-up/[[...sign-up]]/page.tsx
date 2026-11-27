@@ -17,7 +17,7 @@ export default function SignUpPage() {
       <Suspense
         fallback={<div className="card p-6 text-sm text-muted">Loading account creation…</div>}
       >
-        <SignUp />
+        <SignUp forceRedirectUrl="/app" />
       </Suspense>
     </div>
   );
