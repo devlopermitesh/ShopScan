@@ -14,10 +14,10 @@ import {
   WorkspaceNotice,
 } from "@/components/analytics/workspace-ui";
 import { WorkspaceIcon, type WorkspaceIconName } from "@/components/layout/workspace-icon";
+import { channelPresentation } from "@/features/channels/presentation";
 import { analyticsQuerySchema } from "@/features/analytics/schemas";
-import { getOverview } from "@/features/analytics/service";
+import { getOverview, listChannelOptions } from "@/features/analytics/service";
 import { analyticsHref } from "@/features/analytics/tokens";
-import { CHANNEL_META } from "@/features/qr/channel-meta";
 import { authorizeWorkspacePage } from "@/lib/auth/workspace-page";
 import { flattenSearchParams } from "@/lib/search-params";
 
@@ -47,15 +47,23 @@ async function DashboardContent({ searchParams }: { searchParams: SearchParams }
 
   const parsed = analyticsQuerySchema.safeParse(flattenSearchParams(await searchParams));
   const query = parsed.success ? parsed.data : analyticsQuerySchema.parse({});
-  const result = await getOverview(auth.context, query).catch(() => null);
+  const [result, channels] = await Promise.all([
+    getOverview(auth.context, query).catch(() => null),
+    listChannelOptions(auth.context).catch(() => []),
+  ]);
   const { topStore, topChannel, comparison } = result ?? {};
   const scans = result?.totals.humanScans ?? 0;
   const days = result ? daysInPeriod(result.period) : 1;
   const delta = comparison ? comparison.current.humanScans - comparison.previous.humanScans : 0;
   const change = comparison?.humanScanChangePct ?? 0;
-  const leaderMeta = topChannel ? CHANNEL_META[topChannel.channel] : null;
-  const channel =
-    query.channel === "all" ? (topChannel?.channel.toLowerCase() ?? "instagram") : query.channel;
+  const leaderSlice = result?.channelSplit.find((slice) => slice.channel === topChannel?.channel);
+  const leaderPresentation = topChannel
+    ? channelPresentation(topChannel.channel, result?.topChannelLabel ?? leaderSlice?.name)
+    : null;
+  const leaderMeta = leaderPresentation
+    ? { label: leaderPresentation.label, accent: leaderSlice?.accent ?? leaderPresentation.accent }
+    : null;
+  const channel = query.channel === "all" ? (topChannel?.channel ?? "all") : query.channel;
 
   const cards: Array<{
     label: string;
@@ -88,7 +96,10 @@ async function DashboardContent({ searchParams }: { searchParams: SearchParams }
       icon: "channel",
       share: topChannel ? percentLabel(ratio(topChannel.humanScans, scans)) : undefined,
       color: leaderMeta?.accent,
-      link: topChannel ? analyticsHref(`/app/channels/${channel}`, query, { channel }) : undefined,
+      link:
+        topChannel && channel !== "all"
+          ? analyticsHref(`/app/channels/${channel}`, query, { channel })
+          : undefined,
     },
     {
       label: `Vs previous ${days === 1 ? "day" : `${days} days`}`,
@@ -105,11 +116,10 @@ async function DashboardContent({ searchParams }: { searchParams: SearchParams }
       <AnalyticsFilters
         basePath="/app"
         state={query}
+        channels={channels}
         canExport={auth.context.permissions.includes("reports:export")}
         actions={
-          auth.context.permissions.includes("stores:write") && (
-            <StoreEditor label="Create store QR codes" />
-          )
+          auth.context.permissions.includes("stores:write") && <StoreEditor label="Create store" />
         }
       />
       {!result ? (
@@ -190,12 +200,14 @@ async function DashboardContent({ searchParams }: { searchParams: SearchParams }
               </p>
             )}
           </section>
-          <Link
-            className="workspace-link justify-self-start"
-            href={analyticsHref(`/app/channels/${channel}`, query, { channel })}
-          >
-            Explore channel rankings <span aria-hidden="true">›</span>
-          </Link>
+          {channel !== "all" && (
+            <Link
+              className="workspace-link justify-self-start"
+              href={analyticsHref(`/app/channels/${channel}`, query, { channel })}
+            >
+              Explore channel rankings <span aria-hidden="true">›</span>
+            </Link>
+          )}
         </>
       )}
     </section>

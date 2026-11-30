@@ -20,8 +20,12 @@ import {
 import { WorkspaceIcon } from "@/components/layout/workspace-icon";
 import { analyticsHref } from "@/features/analytics/tokens";
 import { analyticsQuerySchema, singleChannelTokenSchema } from "@/features/analytics/schemas";
-import { channelFromToken, getChannelDetail } from "@/features/analytics/service";
-import { CHANNEL_META } from "@/features/qr/channel-meta";
+import {
+  channelFromToken,
+  getChannelDetail,
+  listChannelOptions,
+} from "@/features/analytics/service";
+import { channelPresentation } from "@/features/channels/presentation";
 import { authorizeWorkspacePage } from "@/lib/auth/workspace-page";
 import { flattenSearchParams } from "@/lib/search-params";
 
@@ -52,10 +56,15 @@ export default async function ChannelPage({
   const parsed = analyticsQuerySchema.safeParse(flattenSearchParams(await searchParams));
   const query = parsed.success ? parsed.data : analyticsQuerySchema.parse({});
   const state = { ...query, channel: token };
-  const result = await getChannelDetail(auth.context, channel, { ...query, allStores: true }).catch(
-    () => null,
-  );
-  const meta = CHANNEL_META[channel];
+  const [result, channels] = await Promise.all([
+    getChannelDetail(auth.context, channel, { ...query, allStores: true }).catch(() => null),
+    listChannelOptions(auth.context).catch(() => []),
+  ]);
+  const presentation = channelPresentation(channel, result?.channelName);
+  const meta = {
+    label: result?.channelName ?? presentation.label,
+    accent: result?.channelAccent ?? presentation.accent,
+  };
   const total = result?.totals.humanScans ?? 0;
   const days = result ? daysInPeriod(result.period) : 1;
   const highest = result?.stores[0]?.humanScans ?? 0;
@@ -94,7 +103,12 @@ export default async function ChannelPage({
         }
       />
       <div className="workspace-card workspace-filter-tabs-panel">
-        <AnalyticsFilters basePath={`/app/channels/${token}`} state={state} channelTabs />
+        <AnalyticsFilters
+          basePath={`/app/channels/${token}`}
+          state={state}
+          channelTabs
+          channels={channels}
+        />
       </div>
       {!result ? (
         <WorkspaceNotice error>

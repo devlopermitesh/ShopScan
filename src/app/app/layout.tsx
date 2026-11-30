@@ -1,6 +1,8 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
+import { channelAccent } from "@/features/channels/meta";
+import { listWorkspaceQrCodes } from "@/features/qr/service";
 import { authorizeWorkspacePage } from "@/lib/auth/workspace-page";
 import { getPrisma } from "@/lib/db/client";
 import "./workspace.css";
@@ -18,17 +20,42 @@ async function TenantWorkspace({ children }: { children: React.ReactNode }) {
   }
 
   const { company, companyId, orgRole, permissions } = auth.context;
-  const count = await getPrisma()
-    .store.count({ where: { companyId, deletedAt: null } })
-    .catch(() => null);
+  const canAddStores = permissions.includes("stores:write");
+  const [stores, channels, qrCodes] = await Promise.all([
+    getPrisma()
+      .store.findMany({
+        where: { companyId, deletedAt: null },
+        select: { id: true, name: true, city: true },
+        orderBy: [{ name: "asc" }, { id: "asc" }],
+      })
+      .catch(() => []),
+    getPrisma()
+      .channel.findMany({
+        where: { companyId, archivedAt: null },
+        select: { id: true, key: true, name: true, icon: true, archivedAt: true },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      })
+      .catch(() => []),
+    canAddStores ? listWorkspaceQrCodes(auth.context).catch(() => []) : Promise.resolve([]),
+  ]);
+  const count = stores.length;
   return (
     <DashboardShell
       company={company.name}
       count={count}
       demo={company.name === "StoreScan Dashboard Demo"}
       role={orgRole}
-      canAddStores={permissions.includes("stores:write")}
+      canAddStores={canAddStores}
       canReadLinks={permissions.includes("links:read")}
+      generateStores={stores}
+      generateChannels={channels.map((channel) => ({
+        id: channel.id,
+        key: channel.key,
+        name: channel.name,
+        accent: channelAccent(channel.icon),
+        archived: channel.archivedAt !== null,
+      }))}
+      qrCodes={qrCodes}
     >
       {children}
     </DashboardShell>

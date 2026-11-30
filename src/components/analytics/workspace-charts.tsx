@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState, type PointerEvent } from "react";
-import { CHANNEL_META } from "@/features/qr/channel-meta";
+import { channelPresentation } from "@/features/channels/presentation";
 import type { ChannelSlice } from "@/features/analytics/types";
 import { dateLabel, decimalLabel, numberLabel, percentLabel, ratio } from "./workspace-ui";
 
@@ -231,12 +231,19 @@ export function WorkspaceTrend({
 
 export function WorkspaceDonut({ slices, total }: { slices: ChannelSlice[]; total: number }) {
   const visible = [...slices].sort((a, b) => b.humanScans - a.humanScans);
-  const segments: Array<{ channel: ChannelSlice["channel"]; part: number; start: number }> = [];
+  const label = (slice: ChannelSlice) => slice.name ?? channelPresentation(slice.channel).label;
+  const accent = (slice: ChannelSlice) => slice.accent ?? channelPresentation(slice.channel).accent;
+  const segments: Array<{
+    channel: ChannelSlice["channel"];
+    accent: string;
+    part: number;
+    start: number;
+  }> = [];
   let offset = 0;
   for (const slice of visible) {
     if (!slice.humanScans) continue;
     const part = ratio(slice.humanScans, total);
-    segments.push({ channel: slice.channel, part, start: offset });
+    segments.push({ channel: slice.channel, accent: accent(slice), part, start: offset });
     offset += part;
   }
   return (
@@ -261,7 +268,7 @@ export function WorkspaceDonut({ slices, total }: { slices: ChannelSlice[]; tota
             stroke="var(--workspace-panel)"
             strokeWidth="13"
           />
-          {segments.map(({ channel, part, start }) => (
+          {segments.map(({ channel, accent: color, part, start }) => (
             <circle
               key={channel}
               cx="60"
@@ -269,7 +276,7 @@ export function WorkspaceDonut({ slices, total }: { slices: ChannelSlice[]; tota
               r="46"
               pathLength="100"
               fill="none"
-              stroke={CHANNEL_META[channel].accent}
+              stroke={color}
               strokeWidth="13"
               strokeDasharray={`${part} ${100 - part}`}
               strokeDashoffset={-start}
@@ -285,8 +292,8 @@ export function WorkspaceDonut({ slices, total }: { slices: ChannelSlice[]; tota
       <ul className="workspace-donut-legend">
         {visible.map((slice) => (
           <li key={slice.channel}>
-            <span className="workspace-dot" style={{ color: CHANNEL_META[slice.channel].accent }} />
-            <span>{CHANNEL_META[slice.channel].label}</span>
+            <span className="workspace-dot" style={{ color: accent(slice) }} />
+            <span>{label(slice)}</span>
             <span className="workspace-description">{numberLabel(slice.humanScans)}</span>
             <strong>{percentLabel(ratio(slice.humanScans, total))}</strong>
           </li>

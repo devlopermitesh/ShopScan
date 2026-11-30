@@ -12,13 +12,6 @@ datasource db {
   provider = "postgresql"
 }
 
-enum Channel {
-  INSTAGRAM
-  FACEBOOK
-  GOOGLE_REVIEW
-  WEBSITE
-}
-
 enum QRStatus {
   ACTIVE
   PAUSED
@@ -63,10 +56,10 @@ model Company {
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
   stores       Store[]
+  channels     Channel[]
   qrCodes      QRCode[]
   scans        Scan[]
   scanDaily    ScanDaily[]
-  qrChannels   Channel[]     @default([INSTAGRAM, FACEBOOK, GOOGLE_REVIEW, WEBSITE])
   subscription Subscription?
   integrations Integration[]
   auditLogs    AuditLog[]
@@ -93,11 +86,30 @@ model Store {
   @@index([companyId, deletedAt])
 }
 
+model Channel {
+  id                   String   @id @default(cuid())
+  companyId            String
+  key                  String
+  name                 String
+  icon                 String   @default("generic")
+  defaultDestinationUrl String?
+  archivedAt           DateTime?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  company              Company  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  qrCodes              QRCode[]
+  scans                Scan[]
+
+  @@unique([companyId, key])
+  @@unique([id, companyId])
+  @@index([companyId, archivedAt])
+}
+
 model QRCode {
   id             String      @id @default(cuid())
   companyId      String
   storeId        String
-  channel        Channel
+  channelId      String
   slug           String      @unique // immutable, never recycled
   destinationUrl String
   status         QRStatus    @default(ACTIVE)
@@ -105,11 +117,12 @@ model QRCode {
   updatedAt      DateTime    @updatedAt
   company        Company     @relation(fields: [companyId], references: [id], onDelete: Restrict)
   store          Store       @relation(fields: [storeId, companyId], references: [id, companyId], onDelete: Restrict)
+  channel        Channel     @relation(fields: [channelId, companyId], references: [id, companyId], onDelete: Restrict)
   scans          Scan[]
   scanDaily      ScanDaily[]
 
   @@unique([id, companyId])
-  @@unique([storeId, channel])
+  @@unique([storeId, channelId])
   @@index([companyId, storeId])
 }
 
@@ -120,7 +133,7 @@ model Scan {
   companyId    String
   storeId      String
   qrCodeId     String
-  channel      Channel
+  channelId    String
   scannedAt    DateTime   @default(now())
   deviceType   DeviceType @default(OTHER)
   os           String?
@@ -131,10 +144,12 @@ model Scan {
   company      Company    @relation(fields: [companyId], references: [id], onDelete: Restrict)
   store        Store      @relation(fields: [storeId, companyId], references: [id, companyId], onDelete: Restrict)
   qrCode       QRCode     @relation(fields: [qrCodeId, companyId], references: [id, companyId], onDelete: Restrict)
+  channel      Channel    @relation(fields: [channelId, companyId], references: [id, companyId], onDelete: Restrict)
 
   @@index([companyId, scannedAt])
   @@index([storeId, scannedAt])
   @@index([qrCodeId, scannedAt])
+  @@index([companyId, channelId, scannedAt])
 }
 
 /// Business-day rollup. `date` is Asia/Kolkata; `isBot` is part of the key so bots
@@ -159,7 +174,7 @@ model Plan {
   id             String         @id @default(cuid())
   code           String         @unique
   name           String
-  storeLimit     Int
+  capabilities   Json
   pricePaise     Int? // integer, not float
   currency       String         @default("INR")
   razorpayPlanId String?        @unique

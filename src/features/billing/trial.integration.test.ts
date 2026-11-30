@@ -32,7 +32,7 @@ it.skipIf(process.env.RUN_DB_TESTS !== "1")(
         name: "Test plan",
         code: tag,
         pricePaise: 99900,
-        storeLimit: 5,
+        capabilities: { limits: { stores: 5 }, features: { customChannels: false } },
         razorpayPlanId: planId,
         isPublished: true,
       },

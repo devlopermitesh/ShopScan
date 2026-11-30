@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Permission } from "@/features/auth/permissions";
+import type { ChannelView } from "@/features/channels/types";
 import type { Company } from "@/features/companies/types";
-import { createDefaultQrRows } from "@/features/qr/defaults";
-import { QRStatus, type QRCode } from "@/generated/prisma/client";
+import { QRStatus } from "@/generated/prisma/client";
 import type { TenantContext } from "@/lib/auth/context";
 import { updateQrCodeSchema } from "./schemas";
-import { listQrCodes, updateQrCode } from "./service";
+import { createQrCode, listQrCodes, updateQrCode } from "./service";
 import type { QrCodeRepository, QrCodeWithStore } from "./types";
 
 function makeContext(id: string, permissions: readonly Permission[]): TenantContext {
@@ -14,7 +14,6 @@ function makeContext(id: string, permissions: readonly Permission[]): TenantCont
     clerkOrgId: `org_${id}`,
     name: `Company ${id}`,
     reportEmail: null,
-    qrChannels: ["INSTAGRAM", "FACEBOOK", "GOOGLE_REVIEW", "WEBSITE"],
     timezone: "Asia/Kolkata",
     createdAt: new Date("2026-01-01T00:00:00Z"),
     updatedAt: new Date("2026-01-01T00:00:00Z"),
@@ -31,23 +30,28 @@ function makeContext(id: string, permissions: readonly Permission[]): TenantCont
 }
 
 function makeQr(companyId: string): QrCodeWithStore {
-  const [row] = createDefaultQrRows({ companyId, storeId: "store-a" });
-  if (!row) throw new Error("default QR rows missing");
-  const qr: QRCode = {
-    ...row,
+  return {
     id: "qr-a",
+    companyId,
+    storeId: "store-a",
+    channelId: "channel-instagram",
+    slug: "s_test123456789",
+    destinationUrl: "https://example.com/demo/instagram",
     status: QRStatus.ACTIVE,
     createdAt: new Date("2026-01-01T00:00:00Z"),
     updatedAt: new Date("2026-01-01T00:00:00Z"),
-  };
-  return {
-    ...qr,
     store: {
       id: "store-a",
       name: "Ghansoli",
       city: "Navi Mumbai",
       isActive: true,
       deletedAt: null,
+    },
+    channel: {
+      id: "channel-instagram",
+      key: "instagram",
+      name: "Instagram",
+      icon: "instagram",
     },
   };
 }
@@ -59,6 +63,16 @@ function fakeRepository(qr: QrCodeWithStore) {
     async list(params) {
       calls.push({ method: "list", companyId: params.companyId, payload: params });
       return params.companyId === qr.companyId ? [current] : [];
+    },
+    async create(input) {
+      current = {
+        ...current,
+        storeId: input.storeId,
+        channelId: input.channelId,
+        destinationUrl: input.destinationUrl,
+        slug: `s_created_${input.channelId}`,
+      };
+      return current;
     },
     async findById({ companyId, qrCodeId }) {
       calls.push({ method: "findById", companyId, payload: { qrCodeId } });
@@ -82,6 +96,41 @@ function fakeRepository(qr: QrCodeWithStore) {
 
 const viewer = () => makeContext("company-b", ["links:read", "reports:read"]);
 const manager = () => makeContext("company-a", ["links:read", "links:write"]);
+
+const activeChannel = {
+  id: "channel-instagram",
+  companyId: "company-a",
+  key: "instagram",
+  name: "Instagram",
+  icon: "instagram",
+  accent: "#E1306C",
+  defaultDestinationUrl: null,
+  archivedAt: null,
+};
+
+function fakeLookupDeps(channel: ChannelView = activeChannel) {
+  return {
+    channels: {
+      findById: async ({ channelId }: { channelId: string }) =>
+        channelId === channel.id ? channel : null,
+    },
+    stores: {
+      findById: async ({ storeId }: { storeId: string }) =>
+        storeId === "store-a"
+          ? {
+              id: "store-a",
+              companyId: "company-a",
+              name: "Ghansoli",
+              city: "Navi Mumbai",
+              isActive: true,
+              deletedAt: null,
+              createdAt: new Date("2026-01-01T00:00:00Z"),
+              updatedAt: new Date("2026-01-01T00:00:00Z"),
+            }
+          : null,
+    },
+  };
+}
 
 describe("QR link service", () => {
   it("scopes listing to the session company and builds immutable short URLs", async () => {
@@ -137,5 +186,51 @@ describe("QR link service", () => {
     expect(result.destinationUrl).toBe("https://www.example.com/real-store");
     expect(result.slug).toBe(originalSlug);
     expect(current().slug).toBe(originalSlug);
+  });
+
+  it("creates a QR only with an in-tenant store and active channel", async () => {
+    const { repository } = fakeRepository(makeQr("company-a"));
+
+    const created = await createQrCode(
+      manager(),
+      {
+        storeId: "store-a",
+        channelId: "channel-instagram",
+        destinationUrl: "https://www.example.com/real-store",
+      },
+      { qrCodes: repository, ...fakeLookupDeps() },
+    );
+
+    expect(created.destinationUrl).toBe("https://www.example.com/real-store");
+    expect(created.channelName).toBe("Instagram");
+  });
+
+  it("rejects archived channels and unsafe explicit destinations", async () => {
+    const { repository } = fakeRepository(makeQr("company-a"));
+    const archived = { ...activeChannel, archivedAt: "2026-01-02T00:00:00.000Z" };
+
+    await expect(
+      createQrCode(
+        manager(),
+        {
+          storeId: "store-a",
+          channelId: archived.id,
+          destinationUrl: "https://www.example.com/real-store",
+        },
+        { qrCodes: repository, ...fakeLookupDeps(archived) },
+      ),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST", status: 400 });
+
+    await expect(
+      createQrCode(
+        manager(),
+        {
+          storeId: "store-a",
+          channelId: activeChannel.id,
+          destinationUrl: "javascript:alert(1)",
+        },
+        { qrCodes: repository, ...fakeLookupDeps() },
+      ),
+    ).rejects.toMatchObject({ code: "INVALID_DESTINATION", status: 422 });
   });
 });

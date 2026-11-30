@@ -63,7 +63,7 @@ export function StoreEditor({
       dialog.current?.close();
       closeDialog();
       if (!store) form.reset();
-      setNotice(store ? "Store updated." : "Store and four QR codes added.");
+      setNotice(store ? "Store updated." : "Store created. Generate a QR code next.");
       router.refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The store could not be saved.");
@@ -99,7 +99,7 @@ export function StoreEditor({
             <h2 id={id}>{store ? "Edit store" : "Add a store"}</h2>
             {!store && (
               <p className="workspace-description">
-                StoreScan creates four editable QR destinations for every new location.
+                Generate QR codes for this location after creating it.
               </p>
             )}
           </div>

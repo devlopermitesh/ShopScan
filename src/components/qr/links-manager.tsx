@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { WorkspaceIcon } from "@/components/layout/workspace-icon";
 import { numberLabel, TrendPill } from "@/components/analytics/workspace-ui";
-import { CHANNEL_META } from "@/features/qr/channel-meta";
 import type { StoreRow } from "@/features/analytics/types";
 import type { QrCodeView } from "@/features/qr/types";
 
@@ -252,7 +251,7 @@ export function LinksManager({
                 {open && (
                   <div className="workspace-qr-grid">
                     {store.codes.map((code) => {
-                      const meta = CHANNEL_META[code.channel];
+                      const meta = { label: code.channelName, accent: code.channelAccent };
                       const scans = store.stats?.channelMix.find(
                         (channel) => channel.channel === code.channel,
                       )?.humanScans;
@@ -375,7 +374,7 @@ export function LinksManager({
         {editing && (
           <form key={editing.id} onSubmit={save} className="workspace-stack">
             <div>
-              <h2 id={dialogTitle}>Edit {CHANNEL_META[editing.channel].label} link</h2>
+              <h2 id={dialogTitle}>Edit {editing.channelName} link</h2>
               <p className="workspace-description">{editing.storeName}</p>
             </div>
             <label>

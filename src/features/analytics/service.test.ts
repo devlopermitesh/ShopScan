@@ -1,4 +1,4 @@
-import { Channel, type Company } from "@/generated/prisma/client";
+import type { Company } from "@/generated/prisma/client";
 import type { Permission } from "@/features/auth/permissions";
 import type { TenantContext } from "@/lib/auth/context";
 import { describe, expect, it } from "vitest";
@@ -16,6 +16,7 @@ import {
 import type {
   AnalyticsRepository,
   AnalyticsSummary,
+  ChannelMeta,
   QrMeta,
   StoreMeta,
   SummarizeParams,
@@ -41,10 +42,45 @@ const stores: StoreMeta[] = [
   },
 ];
 
+const channels: ChannelMeta[] = [
+  {
+    id: "channel-ig",
+    key: "instagram",
+    name: "Instagram",
+    icon: "instagram",
+    accent: "#E1306C",
+    archived: false,
+  },
+  {
+    id: "channel-fb",
+    key: "facebook",
+    name: "Facebook",
+    icon: "generic",
+    accent: "#2563EB",
+    archived: false,
+  },
+  {
+    id: "channel-wa",
+    key: "whatsapp",
+    name: "WhatsApp",
+    icon: "whatsapp",
+    accent: "#25D366",
+    archived: false,
+  },
+  {
+    id: "channel-web",
+    key: "website",
+    name: "Website",
+    icon: "globe",
+    accent: "#0EA5E9",
+    archived: false,
+  },
+];
+
 const qrCodes: QrMeta[] = [
-  { id: "qr-ig", storeId: "store-alpha", channel: Channel.INSTAGRAM },
-  { id: "qr-fb", storeId: "store-alpha", channel: Channel.FACEBOOK },
-  { id: "qr-web", storeId: "store-beta", channel: Channel.WEBSITE },
+  { id: "qr-ig", storeId: "store-alpha", channelId: "channel-ig", channel: "instagram" },
+  { id: "qr-fb", storeId: "store-alpha", channelId: "channel-fb", channel: "facebook" },
+  { id: "qr-web", storeId: "store-beta", channelId: "channel-web", channel: "website" },
 ];
 
 const currentSummary: AnalyticsSummary = {
@@ -82,6 +118,7 @@ const emptySummary: AnalyticsSummary = { byDate: [], byQrCode: [], byDevice: [],
 
 interface FakeDataset {
   stores: StoreMeta[];
+  channels: ChannelMeta[];
   qrCodes: QrMeta[];
   current: AnalyticsSummary;
   previous: AnalyticsSummary;
@@ -93,7 +130,11 @@ function fakeRepository(datasets: Record<string, FakeDataset>) {
     async metadata(companyId) {
       calls.push({ method: "metadata", companyId });
       const dataset = datasets[companyId];
-      return { stores: dataset?.stores ?? [], qrCodes: dataset?.qrCodes ?? [] };
+      return {
+        stores: dataset?.stores ?? [],
+        channels: dataset?.channels ?? [],
+        qrCodes: dataset?.qrCodes ?? [],
+      };
     },
     async findStore(companyId, storeId) {
       calls.push({ method: "findStore", companyId });
@@ -136,7 +177,6 @@ function makeContext(
     clerkOrgId: "org-1",
     name: "DEMO Company",
     reportEmail: null,
-    qrChannels: ["INSTAGRAM", "FACEBOOK", "GOOGLE_REVIEW", "WEBSITE"],
     timezone: "Asia/Kolkata",
     createdAt: new Date("2026-01-01T00:00:00Z"),
     updatedAt: new Date("2026-01-01T00:00:00Z"),
@@ -165,8 +205,20 @@ const query = {
 
 function dataset(): Record<string, FakeDataset> {
   return {
-    "company-a": { stores, qrCodes, current: currentSummary, previous: previousSummary },
-    "company-b": { stores: [], qrCodes: [], current: emptySummary, previous: emptySummary },
+    "company-a": {
+      stores,
+      channels,
+      qrCodes,
+      current: currentSummary,
+      previous: previousSummary,
+    },
+    "company-b": {
+      stores: [],
+      channels: [],
+      qrCodes: [],
+      current: emptySummary,
+      previous: emptySummary,
+    },
   };
 }
 
@@ -182,7 +234,8 @@ describe("analytics service", () => {
       storeName: "DEMO Alpha",
       humanScans: 13,
     });
-    expect(result.topChannel).toEqual({ channel: Channel.INSTAGRAM, humanScans: 9 });
+    expect(result.topChannel).toEqual({ channel: "instagram", humanScans: 9 });
+    expect(result.topChannelLabel).toBe("Instagram");
     expect(result.comparison.humanScanChangePct).toBe(100);
     expect(result.channelSplit).toHaveLength(4);
     expect(result.dailySeries).toHaveLength(7);
@@ -260,15 +313,16 @@ describe("analytics service", () => {
     expect(detail.rank).toBe(1);
     expect(detail.totals).toEqual({ rawHits: 16, humanScans: 13 });
     expect(detail.byHour[0]).toEqual({ hour: 10, rawHits: 8, humanScans: 6 });
-    expect(detail.channels.find((row) => row.channel === Channel.FACEBOOK)?.humanScans).toBe(4);
+    expect(detail.channels.find((row) => row.channel === "facebook")?.humanScans).toBe(4);
 
     await expect(getStoreDetail(makeContext(), "other-store", query, deps)).rejects.toMatchObject({
       code: "NOT_FOUND",
       status: 404,
     });
 
-    const channel = await getChannelDetail(makeContext(), Channel.INSTAGRAM, query, deps);
+    const channel = await getChannelDetail(makeContext(), "instagram", query, deps);
     expect(channel.totals).toEqual({ rawHits: 11, humanScans: 9 });
+    expect(channel.channelName).toBe("Instagram");
     expect(channel.bestStore?.storeId).toBe("store-alpha");
 
     const comparison = await compareStores(
@@ -288,8 +342,8 @@ describe("analytics service", () => {
       makeDeps(repository),
     );
 
-    expect(exported.body).toContain('"INSTAGRAM","11","9","4","125"');
-    expect(exported.body).not.toContain('"FACEBOOK"');
+    expect(exported.body).toContain('"instagram","11","9","4","125"');
+    expect(exported.body).not.toContain('"facebook"');
   });
 
   it("escapes CSV text and labels estimated human scans", async () => {

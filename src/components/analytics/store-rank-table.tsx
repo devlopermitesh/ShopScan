@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { WorkspaceIcon } from "@/components/layout/workspace-icon";
-import { CHANNEL_META } from "@/features/qr/channel-meta";
+import { channelPresentation } from "@/features/channels/presentation";
 import { analyticsHref, type AnalyticsUrlState } from "@/features/analytics/tokens";
-import type { StoreRow } from "@/features/analytics/types";
+import type { ChannelSlice, StoreRow } from "@/features/analytics/types";
 import {
   decimalLabel,
   numberLabel,
@@ -24,14 +24,16 @@ interface StoreRankTableProps {
   color?: string;
 }
 
-const abbreviations = { INSTAGRAM: "IG", FACEBOOK: "FB", GOOGLE_REVIEW: "GMB", WEBSITE: "Web" };
+function channelLabel(slice: ChannelSlice): string {
+  return slice.name ?? channelPresentation(slice.channel).label;
+}
+
+function channelColor(slice: ChannelSlice): string {
+  return slice.accent ?? channelPresentation(slice.channel).accent;
+}
 
 function ChannelMix({ row }: { row: StoreRow }) {
-  const sorted = [...row.channelMix].sort(
-    (a, b) =>
-      ({ INSTAGRAM: 0, GOOGLE_REVIEW: 1, FACEBOOK: 2, WEBSITE: 3 })[a.channel] -
-      { INSTAGRAM: 0, GOOGLE_REVIEW: 1, FACEBOOK: 2, WEBSITE: 3 }[b.channel],
-  );
+  const sorted = [...row.channelMix].sort((a, b) => b.humanScans - a.humanScans);
   return (
     <div className="workspace-mix">
       <div className="workspace-meter" aria-hidden="true">
@@ -41,16 +43,15 @@ function ChannelMix({ row }: { row: StoreRow }) {
             className="workspace-meter-fill"
             style={{
               width: `${ratio(segment.humanScans, row.humanScans)}%`,
-              background: CHANNEL_META[segment.channel].accent,
+              background: channelColor(segment),
             }}
           />
         ))}
       </div>
       <div className="workspace-mix-key">
         {sorted.map((segment) => (
-          <span key={segment.channel} title={CHANNEL_META[segment.channel].label}>
-            {Math.round(ratio(segment.humanScans, row.humanScans))}%{" "}
-            {abbreviations[segment.channel]}
+          <span key={segment.channel} title={channelLabel(segment)}>
+            {Math.round(ratio(segment.humanScans, row.humanScans))}% {channelLabel(segment)}
           </span>
         ))}
       </div>
@@ -151,11 +152,8 @@ export function StoreRankTable({
                         )}
                         {!directory && !channel && leading && (
                           <span className="workspace-chart-key">
-                            <i
-                              className="workspace-dot"
-                              style={{ color: CHANNEL_META[leading.channel].accent }}
-                            />
-                            {CHANNEL_META[leading.channel].label}
+                            <i className="workspace-dot" style={{ color: channelColor(leading) }} />
+                            {channelLabel(leading)}
                           </span>
                         )}
                       </div>

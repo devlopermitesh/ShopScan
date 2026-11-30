@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { Channel, DeviceType, type Company } from "@/generated/prisma/client";
+import { DeviceType, type Company } from "@/generated/prisma/client";
 import type { Permission } from "@/features/auth/permissions";
 import type { TenantContext } from "@/lib/auth/context";
 import { getPrisma } from "@/lib/db/client";
@@ -36,6 +36,10 @@ describe.skipIf(!enabled)("analytics aggregates (database)", () => {
   let qrFacebookId: string;
   let qrWebsiteId: string;
   let qrOtherTenantId: string;
+  let instagramChannelId: string;
+  let facebookChannelId: string;
+  let websiteChannelId: string;
+  let otherTenantChannelId: string;
 
   beforeAll(async () => {
     prisma = getPrisma();
@@ -45,6 +49,19 @@ describe.skipIf(!enabled)("analytics aggregates (database)", () => {
     companyB = await prisma.company.create({
       data: { clerkOrgId: `${suffix}-b`, name: "IT Analytics B" },
     });
+
+    const channels = [];
+    for (const channel of [
+      { companyId: companyA.id, key: "instagram", name: "Instagram" },
+      { companyId: companyA.id, key: "facebook", name: "Facebook" },
+      { companyId: companyA.id, key: "website", name: "Website" },
+      { companyId: companyB.id, key: "instagram", name: "Instagram" },
+    ]) {
+      channels.push(await prisma.channel.create({ data: { ...channel, icon: "generic" } }));
+    }
+    [instagramChannelId, facebookChannelId, websiteChannelId, otherTenantChannelId] = channels.map(
+      (channel) => channel.id,
+    );
 
     const alpha = await prisma.store.create({
       data: { companyId: companyA.id, name: "IT Alpha", city: "Ghansoli" },
@@ -56,25 +73,24 @@ describe.skipIf(!enabled)("analytics aggregates (database)", () => {
     storeBetaId = beta.id;
 
     const slug = () => `s_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
-    [qrInstagramId, qrFacebookId, qrWebsiteId] = (
-      await Promise.all(
-        [
-          { storeId: storeAlphaId, channel: Channel.INSTAGRAM },
-          { storeId: storeAlphaId, channel: Channel.FACEBOOK },
-          { storeId: storeBetaId, channel: Channel.WEBSITE },
-        ].map((item) =>
-          prisma.qRCode.create({
-            data: {
-              companyId: companyA.id,
-              storeId: item.storeId,
-              channel: item.channel,
-              slug: slug(),
-              destinationUrl: "https://example.com/demo/analytics-it",
-            },
-          }),
-        ),
-      )
-    ).map((qr) => qr.id);
+    const qrIds: string[] = [];
+    for (const item of [
+      { storeId: storeAlphaId, channelId: instagramChannelId },
+      { storeId: storeAlphaId, channelId: facebookChannelId },
+      { storeId: storeBetaId, channelId: websiteChannelId },
+    ]) {
+      const qr = await prisma.qRCode.create({
+        data: {
+          companyId: companyA.id,
+          storeId: item.storeId,
+          channelId: item.channelId,
+          slug: slug(),
+          destinationUrl: "https://example.com/demo/analytics-it",
+        },
+      });
+      qrIds.push(qr.id);
+    }
+    [qrInstagramId, qrFacebookId, qrWebsiteId] = qrIds;
 
     const otherStore = await prisma.store.create({
       data: { companyId: companyB.id, name: "IT Other Tenant" },
@@ -84,7 +100,7 @@ describe.skipIf(!enabled)("analytics aggregates (database)", () => {
         data: {
           companyId: companyB.id,
           storeId: otherStore.id,
-          channel: Channel.INSTAGRAM,
+          channelId: otherTenantChannelId,
           slug: slug(),
           destinationUrl: "https://example.com/demo/other-tenant",
         },
@@ -183,7 +199,7 @@ describe.skipIf(!enabled)("analytics aggregates (database)", () => {
           companyId: companyA.id,
           storeId: storeAlphaId,
           qrCodeId: qrInstagramId,
-          channel: Channel.INSTAGRAM,
+          channelId: instagramChannelId,
           scannedAt: boundary.from,
           deviceType: DeviceType.MOBILE,
         },
@@ -191,7 +207,7 @@ describe.skipIf(!enabled)("analytics aggregates (database)", () => {
           companyId: companyA.id,
           storeId: storeAlphaId,
           qrCodeId: qrInstagramId,
-          channel: Channel.INSTAGRAM,
+          channelId: instagramChannelId,
           scannedAt: new Date("2026-11-02T13:45:00.000Z"),
           deviceType: DeviceType.MOBILE,
         },
@@ -199,7 +215,7 @@ describe.skipIf(!enabled)("analytics aggregates (database)", () => {
           companyId: companyA.id,
           storeId: storeAlphaId,
           qrCodeId: qrInstagramId,
-          channel: Channel.INSTAGRAM,
+          channelId: instagramChannelId,
           scannedAt: new Date("2026-11-02T06:30:00.000Z"),
           deviceType: DeviceType.OTHER,
           isBot: true,
@@ -209,7 +225,7 @@ describe.skipIf(!enabled)("analytics aggregates (database)", () => {
           companyId: companyA.id,
           storeId: storeAlphaId,
           qrCodeId: qrInstagramId,
-          channel: Channel.INSTAGRAM,
+          channelId: instagramChannelId,
           scannedAt: boundary.to,
           deviceType: DeviceType.MOBILE,
         },
@@ -223,6 +239,7 @@ describe.skipIf(!enabled)("analytics aggregates (database)", () => {
     await prisma.scanDaily.deleteMany({ where: { companyId: { in: companyIds } } });
     await prisma.scan.deleteMany({ where: { companyId: { in: companyIds } } });
     await prisma.qRCode.deleteMany({ where: { companyId: { in: companyIds } } });
+    await prisma.channel.deleteMany({ where: { companyId: { in: companyIds } } });
     await prisma.store.deleteMany({ where: { companyId: { in: companyIds } } });
     await prisma.company.deleteMany({ where: { id: { in: companyIds } } });
   });
@@ -269,7 +286,7 @@ describe.skipIf(!enabled)("analytics aggregates (database)", () => {
     expect(result.comparison.previous).toEqual({ rawHits: 9, humanScans: 7 });
     expect(result.comparison.humanScanChangePct).toBe(100);
     expect(result.topStore).toMatchObject({ storeId: storeAlphaId, humanScans: 13 });
-    expect(result.topChannel).toMatchObject({ channel: Channel.INSTAGRAM, humanScans: 9 });
+    expect(result.topChannel).toMatchObject({ channel: "instagram", humanScans: 9 });
     expect(result.dailySeries).toHaveLength(7);
     expect(result.dailySeries[0]).toMatchObject({
       date: "2026-11-01",

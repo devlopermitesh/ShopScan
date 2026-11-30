@@ -42,7 +42,7 @@ describe.skipIf(!enabled)("Razorpay checkout and inbox with PostgreSQL", () => {
         code: `billing-it-${suffix}`,
         name: "Integration plan",
         pricePaise: 99900,
-        storeLimit: 1,
+        capabilities: { limits: { stores: 1 }, features: { customChannels: true } },
         isPublished: true,
         razorpayPlanId,
       },

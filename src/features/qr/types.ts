@@ -1,12 +1,16 @@
 import type { Channel, DeviceType, QRCode, Store } from "@/generated/prisma/client";
 import type { UpdateQrCodeInput } from "./schemas";
 
+type ChannelRef = Pick<Channel, "id" | "key" | "name" | "icon">;
+
 export type QrCodeWithStore = QRCode & {
   store: Pick<Store, "id" | "name" | "city" | "isActive" | "deletedAt">;
+  channel: ChannelRef;
 };
 
 export type RedirectRecord = QRCode & {
   store: Pick<Store, "id" | "isActive" | "deletedAt">;
+  channel: ChannelRef;
 };
 
 export interface QrCodeView {
@@ -15,7 +19,11 @@ export interface QrCodeView {
   storeName: string;
   city: string | null;
   storeActive: boolean;
-  channel: Channel;
+  channelId: string;
+  channel: string;
+  channelName: string;
+  channelIcon: string;
+  channelAccent: string;
   slug: string;
   shortUrl: string;
   destinationUrl: string;
@@ -23,17 +31,15 @@ export interface QrCodeView {
   isDemoDestination: boolean;
 }
 
-/** Minimal, privacy-preserving scan event. No raw user agent, IP or city. */
 export interface ScanEventInput {
   companyId: string;
   storeId: string;
   qrCodeId: string;
-  channel: Channel;
+  channelId: string;
   scannedAt: Date;
   deviceType: DeviceType;
   os: string | null;
   isBot: boolean;
-  /** Retry dedupe only; it does NOT identify an independent human visit. */
   ingestionKey: string;
 }
 
@@ -41,11 +47,18 @@ export interface QrCodeRepository {
   list(params: {
     companyId: string;
     storeId?: string;
+    channelId?: string;
     search?: string;
     limit?: number | null;
   }): Promise<QrCodeWithStore[]>;
   findById(params: { companyId: string; qrCodeId: string }): Promise<QrCodeWithStore | null>;
   findForRedirect(slug: string): Promise<RedirectRecord | null>;
+  create(input: {
+    companyId: string;
+    storeId: string;
+    channelId: string;
+    destinationUrl: string;
+  }): Promise<QrCodeWithStore>;
   update(params: {
     companyId: string;
     qrCodeId: string;

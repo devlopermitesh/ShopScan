@@ -27,7 +27,6 @@ export class InvalidCursorError extends Error {
 export interface StoreRepository {
   list(params: ListStoresParams): Promise<StoreListResult>;
   findById(params: { companyId: string; storeId: string }): Promise<Store | null>;
-  /** Store + four default QR rows are created atomically. */
   create(params: { companyId: string } & CreateStoreInput): Promise<StoreCreationResult>;
   update(params: { companyId: string; storeId: string } & UpdateStoreInput): Promise<Store | null>;
 }

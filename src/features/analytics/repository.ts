@@ -1,4 +1,5 @@
 import { Prisma } from "@/generated/prisma/client";
+import { channelAccent } from "@/features/channels/meta";
 import { getPrisma } from "@/lib/db/client";
 import { dateOnly, rangeToUtcInstants } from "./date-range";
 import type {
@@ -30,7 +31,12 @@ async function hourlyDistribution(params: SummarizeParams): Promise<HourSlice[]>
   ];
 
   if (params.channel) {
-    conditions.push(Prisma.sql`"channel" = ${params.channel}::"Channel"`);
+    conditions.push(Prisma.sql`EXISTS (
+      SELECT 1 FROM "Channel" c
+      WHERE c."id" = "Scan"."channelId"
+        AND c."companyId" = ${params.companyId}
+        AND c."key" = ${params.channel}
+    )`);
   }
   if (params.storeId) {
     conditions.push(Prisma.sql`"storeId" = ${params.storeId}`);
@@ -57,22 +63,51 @@ async function hourlyDistribution(params: SummarizeParams): Promise<HourSlice[]>
 
 export const prismaAnalyticsRepository: AnalyticsRepository = {
   async metadata(companyId) {
-    const [stores, qrCodes] = await Promise.all([
+    const [stores, channels, qrCodes] = await Promise.all([
       getPrisma().store.findMany({
         where: { companyId },
         select: { id: true, name: true, city: true, isActive: true, deletedAt: true },
         orderBy: [{ name: "asc" }, { id: "asc" }],
       }),
+      getPrisma().channel.findMany({
+        where: { companyId },
+        select: {
+          id: true,
+          key: true,
+          name: true,
+          icon: true,
+          archivedAt: true,
+        },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      }),
       getPrisma().qRCode.findMany({
         where: { companyId },
-        select: { id: true, storeId: true, channel: true, status: true },
+        select: {
+          id: true,
+          storeId: true,
+          status: true,
+          channel: { select: { id: true, key: true } },
+        },
         orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       }),
     ]);
 
     return {
       stores,
-      qrCodes: qrCodes.map(({ status, ...qr }) => ({ ...qr, active: status === "ACTIVE" })),
+      channels: channels.map((channel) => ({
+        id: channel.id,
+        key: channel.key,
+        name: channel.name,
+        icon: channel.icon,
+        accent: channelAccent(channel.icon),
+        archived: channel.archivedAt !== null,
+      })),
+      qrCodes: qrCodes.map(({ status, channel, ...qr }) => ({
+        ...qr,
+        channelId: channel.id,
+        channel: channel.key,
+        active: status === "ACTIVE",
+      })),
     };
   },
 
@@ -86,7 +121,7 @@ export const prismaAnalyticsRepository: AnalyticsRepository = {
   async summarize(params): Promise<AnalyticsSummary> {
     const qrWhere = {
       companyId: params.companyId,
-      ...(params.channel ? { channel: params.channel } : {}),
+      ...(params.channel ? { channel: { key: params.channel } } : {}),
       ...(params.storeId ? { storeId: params.storeId } : {}),
     };
     const dailyWhere: Prisma.ScanDailyWhereInput = {

@@ -22,7 +22,11 @@ describe.skipIf(!enabled)("store repository tenant isolation (database)", () => 
       data: { clerkOrgId: `${suffix}-b`, name: "Integration tenant B" },
     });
     plan = await prisma.plan.create({
-      data: { code: `store-${suffix}`, name: "Store limits test", storeLimit: 2 },
+      data: {
+        code: `store-${suffix}`,
+        name: "Store limits test",
+        capabilities: { limits: { stores: 2 }, features: { customChannels: false } },
+      },
     });
     await prisma.subscription.create({
       data: { companyId: companyA.id, planId: plan.id, status: "ACTIVE" },
@@ -36,6 +40,7 @@ describe.skipIf(!enabled)("store repository tenant isolation (database)", () => 
     await prisma.scanDaily.deleteMany({ where: { companyId: { in: companyIds } } });
     await prisma.scan.deleteMany({ where: { companyId: { in: companyIds } } });
     await prisma.qRCode.deleteMany({ where: { companyId: { in: companyIds } } });
+    await prisma.channel.deleteMany({ where: { companyId: { in: companyIds } } });
     await prisma.store.deleteMany({ where: { companyId: { in: companyIds } } });
     await prisma.subscription.deleteMany({ where: { companyId: { in: companyIds } } });
     await prisma.plan.delete({ where: { id: plan.id } });
@@ -55,10 +60,10 @@ describe.skipIf(!enabled)("store repository tenant isolation (database)", () => 
         reason: expect.objectContaining({ code: "STORE_LIMIT_REACHED" }),
       }),
     );
-    expect(await getPrisma().qRCode.count({ where: { companyId: companyA.id } })).toBe(8);
-  });
+    expect(await getPrisma().qRCode.count({ where: { companyId: companyA.id } })).toBe(0);
+  }, 30_000);
 
-  it("rejects new stores after a plan lapses and preserves the existing store QR codes", async () => {
+  it("rejects new stores after a plan lapses without creating QR codes", async () => {
     await prismaStoreRepository.create({ companyId: companyA.id, name: "Ghansoli" });
     await getPrisma().subscription.update({
       where: { companyId: companyA.id },
@@ -67,17 +72,17 @@ describe.skipIf(!enabled)("store repository tenant isolation (database)", () => 
     await expect(
       prismaStoreRepository.create({ companyId: companyA.id, name: "Bandra" }),
     ).rejects.toMatchObject({ status: 402 });
-    expect(await getPrisma().qRCode.count({ where: { companyId: companyA.id } })).toBe(4);
+    expect(await getPrisma().qRCode.count({ where: { companyId: companyA.id } })).toBe(0);
   });
 
-  it("creates four default QRs and does not expose company A's store to company B", async () => {
+  it("creates a store without QRs and does not expose company A's store to company B", async () => {
     const { store, qrCodes } = await prismaStoreRepository.create({
       companyId: companyA.id,
       name: "Ghansoli",
       city: "Navi Mumbai",
     });
 
-    expect(qrCodes).toHaveLength(4);
+    expect(qrCodes).toHaveLength(0);
     expect(
       await prismaStoreRepository.findById({ companyId: companyA.id, storeId: store.id }),
     ).not.toBeNull();

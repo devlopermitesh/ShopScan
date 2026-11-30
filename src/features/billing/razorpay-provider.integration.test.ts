@@ -55,7 +55,7 @@ it.skipIf(process.env.RUN_RAZORPAY_PROVIDER_TEST !== "1")(
         data: {
           code,
           name: "Starter",
-          storeLimit: 5,
+          capabilities: { limits: { stores: 5 }, features: { customChannels: false } },
           pricePaise: 99900,
           isPublished: true,
           razorpayPlanId: remote.id,

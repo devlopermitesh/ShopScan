@@ -1,4 +1,5 @@
-import { Channel, type DeviceType } from "@/generated/prisma/client";
+import type { DeviceType } from "@/generated/prisma/client";
+import { channelPresentation } from "@/features/channels/presentation";
 import type { ApiErrorCode } from "@/lib/api/response";
 import type { TenantContext } from "@/lib/auth/context";
 import { toCsv, type CsvValue } from "./csv";
@@ -13,6 +14,7 @@ import type {
   AnalyticsMetadata,
   AnalyticsRepository,
   AnalyticsSummary,
+  ChannelOption,
   ChannelResult,
   ChangeSummary,
   CompareResult,
@@ -50,13 +52,6 @@ export const defaultAnalyticsDeps: AnalyticsServiceDeps = {
   now: () => new Date(),
 };
 
-const ALL_CHANNELS = [
-  Channel.INSTAGRAM,
-  Channel.FACEBOOK,
-  Channel.GOOGLE_REVIEW,
-  Channel.WEBSITE,
-] as const;
-
 const DEVICE_ORDER: readonly DeviceType[] = ["MOBILE", "DESKTOP", "TABLET", "OTHER"];
 
 function assertPermission(context: TenantContext, permission: "reports:read" | "reports:export") {
@@ -65,10 +60,10 @@ function assertPermission(context: TenantContext, permission: "reports:read" | "
   }
 }
 
-export function channelFromToken(token: string): Channel | undefined {
-  if (token === "all") return undefined;
-  const found = ALL_CHANNELS.find((channel) => channel.toLowerCase() === token);
-  return found ?? undefined;
+export function channelFromToken(token: string): string | undefined {
+  const key = token.trim().toLowerCase().replace(/-/g, "_");
+  if (!key || key === "all") return undefined;
+  return key;
 }
 
 function emptyTotals(): Totals {
@@ -125,10 +120,10 @@ function deviceSplit(summary: AnalyticsSummary): DeviceSlice[] {
 function channelSplit(
   summary: AnalyticsSummary,
   metadata: AnalyticsMetadata,
-  onlyChannel?: Channel,
+  onlyChannel?: string,
 ) {
   const channelByQr = new Map(metadata.qrCodes.map((qr) => [qr.id, qr.channel]));
-  const totalsByChannel = new Map<Channel, Totals>();
+  const totalsByChannel = new Map<string, Totals>();
 
   for (const slice of summary.byQrCode) {
     const channel = channelByQr.get(slice.qrCodeId);
@@ -138,15 +133,24 @@ function channelSplit(
     totalsByChannel.set(channel, entry);
   }
 
-  return (onlyChannel ? [onlyChannel] : ALL_CHANNELS).map((channel) => ({
-    channel,
-    ...(totalsByChannel.get(channel) ?? emptyTotals()),
-  }));
+  const metaByKey = new Map(metadata.channels.map((channel) => [channel.key, channel]));
+  const channels = onlyChannel ? [onlyChannel] : metadata.channels.map((channel) => channel.key);
+  return channels.map((channel) => {
+    const meta = metaByKey.get(channel);
+    const presentation = channelPresentation(channel, meta?.name);
+    return {
+      channel,
+      name: presentation.label,
+      accent: meta?.accent ?? presentation.accent,
+      icon: meta?.icon ?? presentation.icon,
+      ...(totalsByChannel.get(channel) ?? emptyTotals()),
+    };
+  });
 }
 
 interface StoreTotals {
   totals: Totals;
-  channelMix: Map<Channel, Totals>;
+  channelMix: Map<string, Totals>;
 }
 
 function storeTotals(summary: AnalyticsSummary, metadata: AnalyticsMetadata) {
@@ -193,11 +197,17 @@ function buildStoreRows(
     .map((store) => {
       const now = currentByStore.get(store.id)?.totals ?? emptyTotals();
       const before = previousByStore.get(store.id)?.totals ?? emptyTotals();
-      const mix = currentByStore.get(store.id)?.channelMix ?? new Map<Channel, Totals>();
-      const channelMix = ALL_CHANNELS.map((channel) => ({
-        channel,
-        ...(mix.get(channel) ?? emptyTotals()),
-      }));
+      const mix = currentByStore.get(store.id)?.channelMix ?? new Map<string, Totals>();
+      const channelMix = metadata.channels.map((channel) => {
+        const presentation = channelPresentation(channel.key, channel.name);
+        return {
+          channel: channel.key,
+          name: presentation.label,
+          accent: channel.accent,
+          icon: channel.icon,
+          ...(mix.get(channel.key) ?? emptyTotals()),
+        };
+      });
 
       return {
         storeId: store.id,
@@ -254,9 +264,10 @@ async function loadWindow(
 ) {
   const range = resolveBusinessRange(query, deps.now());
   const previous = previousBusinessRange(range);
+  const metadata = await deps.analytics.metadata(companyId);
   const channel = channelFromToken(query.channel);
 
-  const [current, prior, metadata] = await Promise.all([
+  const [current, prior] = await Promise.all([
     deps.analytics.summarize({
       companyId,
       range,
@@ -265,7 +276,6 @@ async function loadWindow(
       ...(storeId ? { includeQrDaily: true } : {}),
     }),
     deps.analytics.summarize({ companyId, range: previous, channel, storeId }),
-    deps.analytics.metadata(companyId),
   ]);
 
   return { range, current, prior, metadata, channel };
@@ -284,12 +294,14 @@ export async function getOverview(
   );
   const rows = buildStoreRows(current, prior, metadata, undefined, "most");
   const split = channelSplit(current, metadata, channel);
+  const leadingChannel = topChannel(split);
 
   return {
     period: periodFor(range),
     totals: totalsFromSummary(current),
     topStore: topStore(rows),
-    topChannel: topChannel(split),
+    topChannel: leadingChannel,
+    topChannelLabel: split.find((slice) => slice.channel === leadingChannel?.channel)?.name,
     comparison: changeSummary(totalsFromSummary(current), totalsFromSummary(prior)),
     dailySeries: dailySeries(current.byDate, range),
     channelSplit: split,
@@ -389,7 +401,7 @@ export async function getStoreDetail(
   const rankIndex = ranked.findIndex((row) => row.storeId === storeId);
   const hasScans = totalsFromSummary(current).humanScans > 0;
   const channelByQr = new Map(metadata.qrCodes.map((qr) => [qr.id, qr.channel]));
-  const scansByChannel = new Map<Channel, Map<string, DailyPoint>>();
+  const scansByChannel = new Map<string, Map<string, DailyPoint>>();
   for (const point of current.byQrDay ?? []) {
     const qrChannel = channelByQr.get(point.qrCodeId);
     if (!qrChannel) continue;
@@ -425,7 +437,7 @@ export async function getStoreDetail(
 
 export async function getChannelDetail(
   context: TenantContext,
-  channel: Channel,
+  channel: string,
   query: AnalyticsQuery & { allStores?: boolean },
   deps: AnalyticsServiceDeps = defaultAnalyticsDeps,
 ): Promise<ChannelResult> {
@@ -437,12 +449,17 @@ export async function getChannelDetail(
     deps.analytics.summarize({ companyId: context.companyId, range: previous, channel }),
     deps.analytics.metadata(context.companyId),
   ]);
+  const channelMeta = metadata.channels.find((item) => item.key === channel);
+  if (!channelMeta) throw new AnalyticsServiceError("NOT_FOUND", "Channel not found", 404);
+  const presentation = channelPresentation(channelMeta.key, channelMeta.name);
   const rows = buildStoreRows(current, prior, metadata, undefined, "most");
   const withScans = rows.filter((row) => row.humanScans > 0);
   const low = withScans.at(-1);
 
   return {
     channel,
+    channelName: presentation.label,
+    channelAccent: presentation.accent,
     period: periodFor(range),
     totals: totalsFromSummary(current),
     comparison: changeSummary(totalsFromSummary(current), totalsFromSummary(prior)),
@@ -483,7 +500,7 @@ export async function compareStores(
   ]);
   const channelByQr = new Map(metadata.qrCodes.map((qr) => [qr.id, qr.channel]));
   const byChannel = (summary: AnalyticsSummary) => {
-    const result = new Map<Channel, Totals>();
+    const result = new Map<string, Totals>();
     for (const slice of summary.byQrCode) {
       const channel = channelByQr.get(slice.qrCodeId);
       if (!channel) continue;
@@ -495,7 +512,7 @@ export async function compareStores(
   };
   const leftByChannel = byChannel(left);
   const rightByChannel = byChannel(right);
-  const channels = channel ? [channel] : ALL_CHANNELS;
+  const channels = channel ? [channel] : metadata.channels.map((item) => item.key);
 
   return {
     period: periodFor(range),
@@ -526,6 +543,22 @@ export async function listStoreOptions(
   return metadata.stores
     .filter((store: StoreMeta) => store.deletedAt === null)
     .map((store) => ({ id: store.id, name: store.name }));
+}
+
+export async function listChannelOptions(
+  context: TenantContext,
+  deps: AnalyticsServiceDeps = defaultAnalyticsDeps,
+): Promise<ChannelOption[]> {
+  assertPermission(context, "reports:read");
+  const metadata = await deps.analytics.metadata(context.companyId);
+  return metadata.channels.map((channel) => {
+    const presentation = channelPresentation(channel.key, channel.name);
+    return {
+      key: channel.key,
+      label: presentation.label,
+      accent: channel.accent,
+    };
+  });
 }
 
 export async function exportAnalytics(

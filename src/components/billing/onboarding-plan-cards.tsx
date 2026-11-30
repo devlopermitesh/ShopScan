@@ -4,6 +4,7 @@ import { CalendarDays, ShieldCheck, Sparkles } from "lucide-react";
 import { AccessCodeDialog, TrialButton } from "@/app/(billing)/app/billing/start/plan-actions";
 import { PaymentConfirmation } from "@/app/(billing)/app/billing/start/payment-confirmation";
 import { hasAccess } from "@/features/billing/access";
+import { parsePlanCapabilities } from "@/features/entitlements/capabilities";
 import { formatPlanPrice, pricingPlans } from "@/features/billing/pricing-catalog";
 import { getTestRazorpayConfig } from "@/features/billing/razorpay";
 import {
@@ -16,6 +17,14 @@ import { isClerkConfigured } from "@/lib/config/env";
 import { getPrisma } from "@/lib/db/client";
 import { CancelSubscription } from "./cancel-subscription";
 import { ContactSales, PlanCard } from "./plan-card";
+
+function storeLimitOf(capabilities: unknown): number {
+  try {
+    return parsePlanCapabilities(capabilities).limits.stores;
+  } catch {
+    return 0;
+  }
+}
 
 export async function CompanyPlanSelection({
   onboarding = false,
@@ -48,7 +57,7 @@ export async function CompanyPlanSelection({
   const [plans, pending] = await Promise.all([
     db.plan.findMany({
       where: { isPublished: true, currency: "INR" },
-      orderBy: [{ storeLimit: "asc" }, { name: "asc" }],
+      orderBy: [{ name: "asc" }],
     }),
     subscription?.status === "PENDING"
       ? db.subscription.findFirst({
@@ -57,6 +66,13 @@ export async function CompanyPlanSelection({
         })
       : null,
   ]).catch(() => [null, null] as const);
+  const orderedPlans = plans
+    ? [...plans].sort(
+        (a, b) =>
+          storeLimitOf(a.capabilities) - storeLimitOf(b.capabilities) ||
+          a.name.localeCompare(b.name),
+      )
+    : plans;
 
   const now = new Date();
   const openCheckout =
@@ -64,7 +80,7 @@ export async function CompanyPlanSelection({
   const missing = pricingPlans.filter(
     (tier) =>
       tier.monthly !== null &&
-      !plans?.some((plan) =>
+      !orderedPlans?.some((plan) =>
         [plan.code.toLowerCase(), plan.name.trim().toLowerCase()].includes(tier.code),
       ),
   );
@@ -103,7 +119,7 @@ export async function CompanyPlanSelection({
           </Link>
         </p>
       )}
-      {plans === null ? (
+      {orderedPlans === null ? (
         <p role="alert" className="card p-5">
           Plans could not be loaded. Refresh to try again.
         </p>
@@ -115,10 +131,11 @@ export async function CompanyPlanSelection({
             </p>
           )}
           <div className="grid gap-5 md:grid-cols-2">
-            {plans.map((plan) => {
+            {orderedPlans.map((plan) => {
               const tier = pricingPlans.find((t) =>
                 [plan.code.toLowerCase(), plan.name.trim().toLowerCase()].includes(t.code),
               );
+              const limit = storeLimitOf(plan.capabilities);
               const resume = openCheckout?.planId === plan.id;
               const createdAt =
                 resume && openCheckout.checkoutExpiresAt
@@ -132,7 +149,7 @@ export async function CompanyPlanSelection({
                   key={plan.id}
                   id={`plan-${tier?.code ?? plan.code}`}
                   name={plan.name}
-                  footprint={`Up to ${plan.storeLimit.toLocaleString("en-IN")} ${plan.storeLimit === 1 ? "store" : "stores"}`}
+                  footprint={`Up to ${limit.toLocaleString("en-IN")} ${limit === 1 ? "store" : "stores"}`}
                   pricePaise={plan.pricePaise}
                   audience={tier?.audience ?? "For your company workspace"}
                   features={tier?.monthly != null ? tier.includes.slice(1) : (tier?.includes ?? [])}

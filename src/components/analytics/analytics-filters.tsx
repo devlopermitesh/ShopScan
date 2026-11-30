@@ -1,13 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { WorkspaceIcon } from "@/components/layout/workspace-icon";
-import { CHANNEL_META } from "@/features/qr/channel-meta";
 import { resolveBusinessRange } from "@/features/analytics/date-range";
-import {
-  ANALYTICS_CHANNEL_TOKENS,
-  analyticsHref,
-  type AnalyticsUrlState,
-} from "@/features/analytics/tokens";
+import { analyticsHref, type AnalyticsUrlState } from "@/features/analytics/tokens";
 import { ExportCsv } from "./workspace-ui";
 
 const dateChips = [
@@ -24,6 +19,7 @@ interface AnalyticsFiltersProps {
   canExport?: boolean;
   showChannels?: boolean;
   channelTabs?: boolean;
+  channels?: Array<{ key: string; label: string; accent: string }>;
   actions?: ReactNode;
   searchSummary?: ReactNode;
 }
@@ -47,6 +43,7 @@ export function AnalyticsFilters({
   canExport = false,
   showChannels = true,
   channelTabs = false,
+  channels = [],
   actions,
   searchSummary,
 }: AnalyticsFiltersProps) {
@@ -83,28 +80,22 @@ export function AnalyticsFilters({
               className="workspace-filter-channels"
               aria-label={channelTabs ? "Channel pages" : "Channel filter"}
             >
-              {ANALYTICS_CHANNEL_TOKENS.filter((token) => !channelTabs || token !== "all").map(
-                (token) => {
-                  const meta =
-                    token === "all"
-                      ? null
-                      : CHANNEL_META[token.toUpperCase() as keyof typeof CHANNEL_META];
-                  return (
-                    <Link
-                      key={token}
-                      href={analyticsHref(
-                        channelTabs ? `/app/channels/${token}` : basePath,
-                        state,
-                        { ...clearPaging, channel: token },
-                      )}
-                      aria-current={(state.channel ?? "all") === token ? "true" : undefined}
-                    >
-                      {meta && <span className="workspace-dot" style={{ color: meta.accent }} />}
-                      {meta?.label ?? "All"}
-                    </Link>
-                  );
-                },
-              )}
+              {(!channelTabs
+                ? [{ key: "all", label: "All", accent: "" }, ...channels]
+                : channels
+              ).map(({ key, label, accent }) => (
+                <Link
+                  key={key}
+                  href={analyticsHref(channelTabs ? `/app/channels/${key}` : basePath, state, {
+                    ...clearPaging,
+                    channel: key,
+                  })}
+                  aria-current={(state.channel ?? "all") === key ? "true" : undefined}
+                >
+                  {key !== "all" && <span className="workspace-dot" style={{ color: accent }} />}
+                  {label}
+                </Link>
+              ))}
             </nav>
           )}
         </div>

@@ -1,10 +1,11 @@
 import { connection } from "next/server";
 import { AnalyticsFilters } from "@/components/analytics/analytics-filters";
-import { CHANNEL_META } from "@/features/qr/channel-meta";
+import { channelPresentation } from "@/features/channels/presentation";
 import { compareQuerySchema } from "@/features/analytics/schemas";
 import {
   AnalyticsServiceError,
   compareStores,
+  listChannelOptions,
   listStoreOptions,
 } from "@/features/analytics/service";
 import { authorizeWorkspacePage } from "@/lib/auth/workspace-page";
@@ -37,7 +38,10 @@ export default async function ComparePage({ searchParams }: { searchParams: Sear
     left: parsed.success ? parsed.data.left : flat.left,
     right: parsed.success ? parsed.data.right : flat.right,
   };
-  const options = await listStoreOptions(auth.context);
+  const [options, channels] = await Promise.all([
+    listStoreOptions(auth.context),
+    listChannelOptions(auth.context).catch(() => []),
+  ]);
 
   let comparison: Awaited<ReturnType<typeof compareStores>> | null = null;
   let status: "ok" | "invalid" | "missing" | "failed" = parsed.success ? "ok" : "invalid";
@@ -102,7 +106,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Sear
         </p>
       </header>
 
-      <AnalyticsFilters basePath="/app/stores/compare" state={state} />
+      <AnalyticsFilters basePath="/app/stores/compare" state={state} channels={channels} />
       {picker}
 
       {status === "invalid" ? (
@@ -149,7 +153,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Sear
               <tbody>
                 {comparison.breakdown.map((row) => (
                   <tr key={row.channel} className="border-b border-line last:border-0">
-                    <td className="p-4">{CHANNEL_META[row.channel].label}</td>
+                    <td className="p-4">{channelPresentation(row.channel).label}</td>
                     <td className="p-4 tabular-nums">{row.left.humanScans}</td>
                     <td className="p-4 tabular-nums">{row.right.humanScans}</td>
                   </tr>

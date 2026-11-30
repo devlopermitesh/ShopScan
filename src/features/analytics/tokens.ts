@@ -1,13 +1,3 @@
-export const ANALYTICS_CHANNEL_TOKENS = [
-  "all",
-  "instagram",
-  "facebook",
-  "google_review",
-  "website",
-] as const;
-
-export type AnalyticsChannelToken = (typeof ANALYTICS_CHANNEL_TOKENS)[number];
-
 /** Presentational URL helper: no Prisma or server-only imports. */
 export interface AnalyticsUrlState {
   range?: string;

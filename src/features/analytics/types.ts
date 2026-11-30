@@ -1,4 +1,4 @@
-import type { Channel, DeviceType } from "@/generated/prisma/client";
+import type { DeviceType } from "@/generated/prisma/client";
 import type { BusinessDateRange } from "./date-range";
 
 export interface StoreMeta {
@@ -9,16 +9,33 @@ export interface StoreMeta {
   deletedAt: Date | null;
 }
 
+export interface ChannelMeta {
+  id: string;
+  key: string;
+  name: string;
+  icon: string;
+  accent: string;
+  archived: boolean;
+}
+
 export interface QrMeta {
   id: string;
   storeId: string;
-  channel: Channel;
+  channelId: string;
+  channel: string;
   active?: boolean;
 }
 
 export interface AnalyticsMetadata {
   stores: StoreMeta[];
+  channels: ChannelMeta[];
   qrCodes: QrMeta[];
+}
+
+export interface ChannelOption {
+  key: string;
+  label: string;
+  accent: string;
 }
 
 export interface Totals {
@@ -32,7 +49,10 @@ export interface DailyPoint extends Totals {
 }
 
 export interface ChannelSlice extends Totals {
-  channel: Channel;
+  channel: string;
+  name?: string;
+  accent?: string;
+  icon?: string;
 }
 
 export interface DeviceSlice extends Totals {
@@ -60,7 +80,7 @@ export interface AnalyticsSummary {
 export interface SummarizeParams {
   companyId: string;
   range: BusinessDateRange;
-  channel?: Channel;
+  channel?: string;
   storeId?: string;
   includeQrDaily?: boolean;
 }
@@ -104,7 +124,8 @@ export interface OverviewResult {
   period: Period;
   totals: Totals;
   topStore: { storeId: string; storeName: string; humanScans: number } | null;
-  topChannel: { channel: Channel; humanScans: number } | null;
+  topChannel: { channel: string; humanScans: number } | null;
+  topChannelLabel?: string;
   comparison: ChangeSummary;
   dailySeries: DailyPoint[];
   channelSplit: ChannelSlice[];
@@ -120,13 +141,15 @@ export interface StoreDetailResult {
   rank: number | null;
   dailySeries: DailyPoint[];
   channels: ChannelSlice[];
-  channelTrends: Array<{ channel: Channel; scans: DailyPoint[]; changePct: number }>;
+  channelTrends: Array<{ channel: string; scans: DailyPoint[]; changePct: number }>;
   byHour: HourSlice[];
   deviceSplit: DeviceSlice[];
 }
 
 export interface ChannelResult {
-  channel: Channel;
+  channel: string;
+  channelName: string;
+  channelAccent: string;
   period: Period;
   totals: Totals;
   comparison: ChangeSummary;
@@ -140,7 +163,7 @@ export interface CompareResult {
   period: Period;
   left: { storeId: string; storeName: string; totals: Totals };
   right: { storeId: string; storeName: string; totals: Totals };
-  breakdown: Array<{ channel: Channel; left: Totals; right: Totals }>;
+  breakdown: Array<{ channel: string; left: Totals; right: Totals }>;
 }
 
 export interface ExportResult {

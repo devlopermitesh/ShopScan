@@ -41,7 +41,6 @@ const company: CompanyWithSubscription = {
   name: "Test",
   reportEmail: null,
   timezone: "Asia/Kolkata",
-  qrChannels: ["INSTAGRAM", "FACEBOOK", "GOOGLE_REVIEW", "WEBSITE"],
   createdAt: new Date(0),
   updatedAt: new Date(0),
   subscription: null,
@@ -111,7 +110,9 @@ describe("dashboard and API subscription gates", () => {
         status: "ACTIVE",
         source: "RAZORPAY",
         planId: "plan_starter",
-        plan: { storeLimit: 5 },
+        plan: {
+          capabilities: { limits: { stores: 5 }, features: { customChannels: false } },
+        },
         trialEnd: null,
         pastDueSince: null,
         currentPeriodEnd: null,

@@ -1,12 +1,12 @@
-import { CHANNEL_META } from "@/features/qr/channel-meta";
-import type { Channel } from "@/generated/prisma/client";
+import { channelPresentation } from "@/features/channels/presentation";
 import type { ChangeSummary, Totals } from "@/features/analytics/types";
 
 interface MetricCardsProps {
   totals: Totals;
   comparison: ChangeSummary;
   topStore: string | null;
-  topChannel: Channel | null;
+  topChannel: string | null;
+  topChannelLabel?: string;
 }
 
 function changeLabel(value: number): string {
@@ -14,7 +14,13 @@ function changeLabel(value: number): string {
   return `${sign}${value.toFixed(1)}% vs prior range`;
 }
 
-export function MetricCards({ totals, comparison, topStore, topChannel }: MetricCardsProps) {
+export function MetricCards({
+  totals,
+  comparison,
+  topStore,
+  topChannel,
+  topChannelLabel,
+}: MetricCardsProps) {
   const cards = [
     {
       label: "Estimated human scans",
@@ -33,7 +39,7 @@ export function MetricCards({ totals, comparison, topStore, topChannel }: Metric
     },
     {
       label: "Top channel",
-      value: topChannel ? CHANNEL_META[topChannel].label : "—",
+      value: topChannel ? (topChannelLabel ?? channelPresentation(topChannel).label) : "—",
       note: "By estimated human scans",
     },
   ];

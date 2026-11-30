@@ -18,9 +18,13 @@ import {
   WorkspaceNotice,
 } from "@/components/analytics/workspace-ui";
 import { WorkspaceIcon } from "@/components/layout/workspace-icon";
-import { CHANNEL_META } from "@/features/qr/channel-meta";
+import { channelPresentation } from "@/features/channels/presentation";
 import { analyticsQuerySchema } from "@/features/analytics/schemas";
-import { AnalyticsServiceError, getStoreDetail } from "@/features/analytics/service";
+import {
+  AnalyticsServiceError,
+  getStoreDetail,
+  listChannelOptions,
+} from "@/features/analytics/service";
 import { analyticsHref } from "@/features/analytics/tokens";
 import { listQrCodes } from "@/features/qr/service";
 import { authorizeWorkspacePage } from "@/lib/auth/workspace-page";
@@ -55,12 +59,13 @@ export default async function StoreDetailPage({
   const canReadLinks = auth.context.permissions.includes("links:read");
   const canEdit = auth.context.permissions.includes("stores:write");
 
-  const [detail, codes] = await Promise.all([
+  const [detail, codes, channels] = await Promise.all([
     getStoreDetail(auth.context, storeId, query).catch((error: unknown) => {
       if (error instanceof AnalyticsServiceError && error.code === "NOT_FOUND") notFound();
       return null;
     }),
     canReadLinks ? listQrCodes(auth.context, { storeId, limit: 4 }).catch(() => null) : null,
+    listChannelOptions(auth.context).catch(() => []),
   ]);
   if (!detail)
     return (
@@ -128,16 +133,18 @@ export default async function StoreDetailPage({
         <AnalyticsFilters
           basePath={`/app/stores/${storeId}`}
           state={query}
+          channels={channels}
           actions={<span className="workspace-description">{periodLabel(period)}</span>}
         />
       </div>
 
       <div className="workspace-metrics">
         {detail.channels.map((slice) => {
-          const meta = CHANNEL_META[slice.channel];
+          const presentation = channelPresentation(slice.channel, slice.name);
+          const meta = { label: presentation.label, accent: slice.accent ?? presentation.accent };
           const share = ratio(slice.humanScans, totals.humanScans);
           const trend = detail.channelTrends.find((line) => line.channel === slice.channel);
-          const channel = slice.channel.toLowerCase();
+          const channel = slice.channel;
           return (
             <article
               className="workspace-card workspace-pad workspace-channel-card workspace-enter"
@@ -173,11 +180,15 @@ export default async function StoreDetailPage({
         title="Channels over time"
         description={`Daily estimated scan activity · ${periodLabel(period)}`}
         labels={detail.dailySeries.map(({ date }) => date)}
-        series={detail.channelTrends.map(({ channel, scans }) => ({
-          label: CHANNEL_META[channel].label,
-          color: CHANNEL_META[channel].accent,
-          values: scans.map((point) => point.humanScans),
-        }))}
+        series={detail.channelTrends.map(({ channel, scans }) => {
+          const slice = detail.channels.find((item) => item.channel === channel);
+          const presentation = channelPresentation(channel, slice?.name);
+          return {
+            label: presentation.label,
+            color: slice?.accent ?? presentation.accent,
+            values: scans.map((point) => point.humanScans),
+          };
+        })}
       />
 
       <div className="workspace-split workspace-enter">
@@ -306,7 +317,7 @@ export default async function StoreDetailPage({
                               <WorkspaceIcon name="qr" />
                             </span>
                             <div>
-                              {CHANNEL_META[code.channel].label}
+                              {code.channelName}
                               <small className="workspace-store-meta">{code.slug}</small>
                             </div>
                           </div>

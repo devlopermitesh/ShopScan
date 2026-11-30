@@ -6,21 +6,25 @@ import type { ReactNode } from "react";
 import { QrMark } from "@/components/layout/qr-mark";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { AccountMenu } from "@/components/auth/account-menu";
+import {
+  GenerateQrDialog,
+  type GenerateQrChannel,
+  type GenerateQrStore,
+} from "@/components/qr/generate-qr-dialog";
+import type { QrCodeView } from "@/features/qr/types";
 import { WorkspaceIcon, type WorkspaceIconName } from "./workspace-icon";
 
 const navigation = [
   { href: "/app", label: "Dashboard", icon: "overview" },
   { href: "/app/stores", label: "Stores", icon: "store" },
   { href: "/app/links", label: "Links", icon: "qr" },
+  { href: "/app/channels", label: "Channels", icon: "channel" },
   { href: "/app/settings", label: "Settings", icon: "settings" },
 ] as const satisfies ReadonlyArray<{ href: string; label: string; icon: WorkspaceIconName }>;
 
 function DashboardLinks({ pathname }: { pathname: string }) {
   return navigation.map(({ href, label, icon }) => {
-    const active =
-      pathname === href ||
-      (href !== "/app" && pathname.startsWith(`${href}/`)) ||
-      (href === "/app" && pathname.startsWith("/app/channels/"));
+    const active = pathname === href || (href !== "/app" && pathname.startsWith(`${href}/`));
     return (
       <Link
         key={href}
@@ -42,6 +46,9 @@ export function DashboardShell({
   canAddStores,
   canReadLinks,
   role,
+  generateStores,
+  generateChannels,
+  qrCodes,
 }: {
   children: ReactNode;
   company: string;
@@ -50,6 +57,9 @@ export function DashboardShell({
   canAddStores: boolean;
   canReadLinks: boolean;
   role: string | null;
+  generateStores: GenerateQrStore[];
+  generateChannels: GenerateQrChannel[];
+  qrCodes: QrCodeView[];
 }) {
   const pathname = usePathname();
   const title = pathname.startsWith("/app/channels/")
@@ -95,16 +105,22 @@ export function DashboardShell({
           </div>
           <div className="workspace-actions">
             <ThemeToggle />
-            {(canAddStores || canReadLinks) && (
+            {canAddStores ? (
+              <GenerateQrDialog
+                stores={generateStores}
+                channels={generateChannels}
+                qrCodes={qrCodes}
+              />
+            ) : canReadLinks ? (
               <Link
                 className="workspace-button workspace-button-primary workspace-generate"
-                aria-label={canAddStores ? "Generate QR codes for a new store" : "Manage QR codes"}
-                href={canAddStores ? "/app/stores?add=1" : "/app/links#store-deployments"}
+                aria-label="Manage QR codes"
+                href="/app/links#store-deployments"
               >
-                <WorkspaceIcon name={canAddStores ? "plus" : "qr"} />
-                <span>{canAddStores ? "Generate QR" : "Manage QR"}</span>
+                <WorkspaceIcon name="qr" />
+                <span>Manage QR</span>
               </Link>
-            )}
+            ) : null}
             <AccountMenu />
           </div>
         </header>

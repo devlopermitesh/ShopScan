@@ -1,5 +1,5 @@
 import { Prisma } from "@/generated/prisma/client";
-import { DEFAULT_CHANNELS } from "@/features/qr/channels";
+import { ensureDefaultChannels } from "@/features/channels/repository";
 import { getPrisma } from "@/lib/db/client";
 import type {
   ClerkWebhookCompanyRepository,
@@ -80,10 +80,14 @@ export const prismaClerkWebhookInboxRepository: ClerkWebhookInboxRepository = {
 
 export const prismaClerkWebhookCompanyRepository: ClerkWebhookCompanyRepository = {
   async upsertFromOrganization({ clerkOrgId, name }) {
-    await getPrisma().company.upsert({
-      where: { clerkOrgId },
-      create: { clerkOrgId, name, qrChannels: [...DEFAULT_CHANNELS] },
-      update: { name },
+    await getPrisma().$transaction(async (tx) => {
+      const company = await tx.company.upsert({
+        where: { clerkOrgId },
+        create: { clerkOrgId, name },
+        update: { name },
+        select: { id: true },
+      });
+      await ensureDefaultChannels(company.id, tx);
     });
   },
 };

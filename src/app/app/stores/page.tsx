@@ -11,7 +11,11 @@ import {
 } from "@/components/analytics/workspace-ui";
 import { WorkspaceIcon, type WorkspaceIconName } from "@/components/layout/workspace-icon";
 import { leaderboardQuerySchema } from "@/features/analytics/schemas";
-import { getStoreDirectory, listAnalyticsStores } from "@/features/analytics/service";
+import {
+  getStoreDirectory,
+  listAnalyticsStores,
+  listChannelOptions,
+} from "@/features/analytics/service";
 import { analyticsHref } from "@/features/analytics/tokens";
 import { authorizeWorkspacePage } from "@/lib/auth/workspace-page";
 import { flattenSearchParams } from "@/lib/search-params";
@@ -31,9 +35,10 @@ export default async function StoresPage({ searchParams }: { searchParams: Searc
   const query = parsed.success ? parsed.data : leaderboardQuerySchema.parse({ limit: 8 });
   const requestedPage = Number(raw.page);
   const page = Number.isSafeInteger(requestedPage) ? requestedPage : 1;
-  const [directory, legacy] = await Promise.all([
+  const [directory, legacy, channels] = await Promise.all([
     getStoreDirectory(auth.context, query, page).catch(() => null),
     query.cursor ? listAnalyticsStores(auth.context, query).catch(() => null) : null,
+    listChannelOptions(auth.context).catch(() => []),
   ]);
 
   const rows = legacy?.items ?? directory?.items ?? [];
@@ -85,6 +90,7 @@ export default async function StoresPage({ searchParams }: { searchParams: Searc
       <AnalyticsFilters
         basePath="/app/stores"
         state={query}
+        channels={channels}
         showSearch
         canExport={auth.context.permissions.includes("reports:export")}
         actions={

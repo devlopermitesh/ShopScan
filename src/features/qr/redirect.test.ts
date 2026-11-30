@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Channel, QRStatus } from "@/generated/prisma/client";
+import { QRStatus } from "@/generated/prisma/client";
 import { generateQrSlug } from "./slug";
 import { handlePublicRedirect, resolveRedirect } from "./redirect";
 import type { QrCodeRepository, RedirectRecord } from "./types";
@@ -13,7 +13,13 @@ function makeQr(overrides: Partial<RedirectRecord> = {}): RedirectRecord {
     id: "qr-1",
     companyId: "company-a",
     storeId: "store-a",
-    channel: Channel.INSTAGRAM,
+    channelId: "channel-instagram",
+    channel: {
+      id: "channel-instagram",
+      key: "instagram",
+      name: "Instagram",
+      icon: "instagram",
+    },
     slug: generateQrSlug(),
     destinationUrl: "https://example.com/demo/instagram",
     status: QRStatus.ACTIVE,
