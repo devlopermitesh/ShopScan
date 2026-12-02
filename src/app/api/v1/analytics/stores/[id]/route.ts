@@ -4,14 +4,14 @@ import { analyticsQuerySchema } from "@/features/analytics/schemas";
 import { getStoreDetail } from "@/features/analytics/service";
 import { apiError } from "@/lib/api/response";
 import { parseQuery } from "@/lib/api/validation";
-import { authorize } from "@/lib/auth/context";
+import { authorizeWorkspace } from "@/lib/auth/context";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
 export async function GET(request: Request, context: RouteContext) {
   await connection();
 
-  const auth = await authorize("reports:read");
+  const auth = await authorizeWorkspace("reports:read");
   if (!auth.ok) return auth.response;
 
   const query = parseQuery(request, analyticsQuerySchema);

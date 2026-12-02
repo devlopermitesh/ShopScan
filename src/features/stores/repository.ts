@@ -1,5 +1,7 @@
-import { createDefaultQrRows } from "@/features/qr/defaults";
+import { getEntitlements, subscriptionAccessSelect } from "@/features/billing/access";
+import { lockCompany } from "@/features/billing/company-lock";
 import { getPrisma } from "@/lib/db/client";
+import { StoreServiceError } from "./errors";
 import {
   InvalidCursorError,
   type ListStoresParams,
@@ -57,13 +59,30 @@ export const prismaStoreRepository: StoreRepository = {
 
   async create({ companyId, name, city }): Promise<StoreCreationResult> {
     const prisma = getPrisma();
-    return prisma.$transaction(async (tx) => {
-      const store = await tx.store.create({ data: { companyId, name, city } });
-      const qrCodes = await tx.qRCode.createManyAndReturn({
-        data: createDefaultQrRows({ companyId, storeId: store.id }),
-      });
-      return { store, qrCodes };
-    });
+    return prisma.$transaction(
+      async (tx) => {
+        await lockCompany(tx, companyId);
+        const company = await tx.company.findUniqueOrThrow({
+          where: { id: companyId },
+          select: { subscription: { select: subscriptionAccessSelect } },
+        });
+        const entitlements = getEntitlements(company);
+        if (!entitlements.hasAccess) {
+          throw new StoreServiceError("SUBSCRIPTION_REQUIRED", "Choose a plan to add stores", 402);
+        }
+        const storeCount = await tx.store.count({ where: { companyId, deletedAt: null } });
+        if (storeCount >= entitlements.limits.stores) {
+          throw new StoreServiceError(
+            "STORE_LIMIT_REACHED",
+            "Your plan's store limit is reached",
+            409,
+          );
+        }
+        const store = await tx.store.create({ data: { companyId, name, city } });
+        return { store, qrCodes: [] };
+      },
+      { maxWait: 10_000, timeout: 20_000 },
+    );
   },
 
   async update({ companyId, storeId, name, city, isActive }): Promise<Store | null> {

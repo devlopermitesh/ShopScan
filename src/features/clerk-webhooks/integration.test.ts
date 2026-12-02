@@ -16,17 +16,26 @@ const event = {
 };
 const storedEventId = buildProviderEventKey(event);
 
+async function cleanup(prisma: ReturnType<typeof getPrisma>) {
+  await prisma.paymentEvent.deleteMany({ where: { providerEventId: storedEventId } });
+  const companies = await prisma.company.findMany({
+    where: { clerkOrgId },
+    select: { id: true },
+  });
+  const companyIds = companies.map((company) => company.id);
+  await prisma.qRCode.deleteMany({ where: { companyId: { in: companyIds } } });
+  await prisma.channel.deleteMany({ where: { companyId: { in: companyIds } } });
+  await prisma.store.deleteMany({ where: { companyId: { in: companyIds } } });
+  await prisma.company.deleteMany({ where: { clerkOrgId } });
+}
+
 describe.skipIf(!enabled)("Clerk webhook event inbox (database integration)", () => {
   beforeAll(async () => {
-    const prisma = getPrisma();
-    await prisma.paymentEvent.deleteMany({ where: { providerEventId: storedEventId } });
-    await prisma.company.deleteMany({ where: { clerkOrgId } });
+    await cleanup(getPrisma());
   });
 
   afterAll(async () => {
-    const prisma = getPrisma();
-    await prisma.paymentEvent.deleteMany({ where: { providerEventId: storedEventId } });
-    await prisma.company.deleteMany({ where: { clerkOrgId } });
+    await cleanup(getPrisma());
   });
 
   it("mirrors the organization once when a replay arrives with a new svix-id", async () => {

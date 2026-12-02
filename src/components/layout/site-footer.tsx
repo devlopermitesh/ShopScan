@@ -8,7 +8,7 @@ const groups = [
     links: [
       { href: "/features", label: "Features" },
       { href: "/pricing", label: "Pricing" },
-      { href: "/app", label: "Overview" },
+      { href: "/sign-up", label: "Get started" },
     ],
   },
   {
@@ -19,7 +19,7 @@ const groups = [
     ],
   },
   {
-    title: "Policies",
+    title: "Legal",
     links: [
       { href: "/privacy", label: "Privacy (draft)" },
       { href: "/terms", label: "Terms (draft)" },

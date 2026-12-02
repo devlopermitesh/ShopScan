@@ -1,6 +1,7 @@
 import { Prisma } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db/client";
 import { istBusinessDate } from "./business-date";
+import { generateQrSlug } from "./slug";
 import type { QrCodeRepository, QrCodeWithStore, RedirectRecord } from "./types";
 
 const STORE_SELECT = {
@@ -11,6 +12,8 @@ const STORE_SELECT = {
   deletedAt: true,
 } as const;
 
+const CHANNEL_SELECT = { id: true, key: true, name: true, icon: true } as const;
+
 const REDIRECT_STORE_SELECT = {
   id: true,
   isActive: true,
@@ -20,7 +23,7 @@ const REDIRECT_STORE_SELECT = {
 function findById({ companyId, qrCodeId }: { companyId: string; qrCodeId: string }) {
   return getPrisma().qRCode.findFirst({
     where: { id: qrCodeId, companyId, store: { deletedAt: null } },
-    include: { store: { select: STORE_SELECT } },
+    include: { store: { select: STORE_SELECT }, channel: { select: CHANNEL_SELECT } },
   });
 }
 
@@ -30,6 +33,7 @@ export const prismaQrCodeRepository: QrCodeRepository = {
       where: {
         companyId: params.companyId,
         ...(params.storeId ? { storeId: params.storeId } : {}),
+        ...(params.channelId ? { channelId: params.channelId } : {}),
         store: {
           deletedAt: null,
           ...(params.search
@@ -37,9 +41,9 @@ export const prismaQrCodeRepository: QrCodeRepository = {
             : {}),
         },
       },
-      include: { store: { select: STORE_SELECT } },
+      include: { store: { select: STORE_SELECT }, channel: { select: CHANNEL_SELECT } },
       orderBy: [{ createdAt: "asc" as const }, { id: "asc" as const }],
-      take: params.limit ?? 200,
+      take: params.limit === null ? undefined : (params.limit ?? 200),
     });
   },
 
@@ -50,7 +54,22 @@ export const prismaQrCodeRepository: QrCodeRepository = {
   findForRedirect(slug: string): Promise<RedirectRecord | null> {
     return getPrisma().qRCode.findUnique({
       where: { slug },
-      include: { store: { select: REDIRECT_STORE_SELECT } },
+      include: { store: { select: REDIRECT_STORE_SELECT }, channel: { select: CHANNEL_SELECT } },
+    });
+  },
+
+  create(input): Promise<QrCodeWithStore> {
+    return getPrisma().qRCode.upsert({
+      where: { storeId_channelId: { storeId: input.storeId, channelId: input.channelId } },
+      create: {
+        companyId: input.companyId,
+        storeId: input.storeId,
+        channelId: input.channelId,
+        slug: generateQrSlug(),
+        destinationUrl: input.destinationUrl,
+      },
+      update: {},
+      include: { store: { select: STORE_SELECT }, channel: { select: CHANNEL_SELECT } },
     });
   },
 
@@ -77,7 +96,7 @@ export const prismaQrCodeRepository: QrCodeRepository = {
             companyId: event.companyId,
             storeId: event.storeId,
             qrCodeId: event.qrCodeId,
-            channel: event.channel,
+            channelId: event.channelId,
             scannedAt: event.scannedAt,
             deviceType: event.deviceType,
             os: event.os,

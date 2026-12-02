@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { qrErrorResponse } from "@/features/qr/errors";
 import { prismaQrCodeRepository } from "@/features/qr/repository";
 import { listQrCodes } from "@/features/qr/service";
@@ -5,12 +6,13 @@ import { storeErrorResponse } from "@/features/stores/errors";
 import { updateStoreSchema } from "@/features/stores/schemas";
 import { getStore, updateStore } from "@/features/stores/service";
 import { parseJsonBody } from "@/lib/api/validation";
-import { authorize } from "@/lib/auth/context";
+import { authorizeWorkspace } from "@/lib/auth/context";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
 export async function GET(_request: Request, { params }: RouteContext) {
-  const auth = await authorize("reports:read");
+  await connection();
+  const auth = await authorizeWorkspace("reports:read");
   if (!auth.ok) return auth.response;
 
   const { id } = await params;
@@ -34,7 +36,8 @@ export async function GET(_request: Request, { params }: RouteContext) {
 }
 
 export async function PATCH(request: Request, { params }: RouteContext) {
-  const auth = await authorize("stores:write");
+  await connection();
+  const auth = await authorizeWorkspace("stores:write");
   if (!auth.ok) return auth.response;
 
   const body = await parseJsonBody(request, updateStoreSchema);

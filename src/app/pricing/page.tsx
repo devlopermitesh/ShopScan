@@ -1,188 +1,216 @@
-import Link from "next/link";
-import { PageIntro } from "@/components/marketing/page-intro";
+import Image from "next/image";
+import { MarketingCta, MarketingHeading } from "@/components/marketing/marketing-sections";
+import { PricingPlans } from "@/components/marketing/pricing-plans";
 
 export const metadata = {
   title: "Pricing — StoreScan",
-  description: "Pricing status for the in-development StoreScan build.",
+  description: "Preview the Starter, Growth, and Business plans for multi-store QR analytics.",
 };
 
-const planShapes = [
+const comparison = [
   {
-    name: "Small fleet",
-    audience: "For a first store group",
-    badge: "Illustrative shape",
+    title: "Store capacity & deployments",
+    rows: [
+      ["Store locations", "5 stores", "Up to 25 stores", "Custom"],
+      ["Dynamic QR codes", "20 codes", "100 codes", "Custom"],
+      ["Regional store clusters", "—", "Included", "Custom clusters"],
+      ["Store manager seats", "2 seats", "10 seats", "Role-scoped"],
+    ],
   },
   {
-    name: "Multi-store",
-    audience: "For several locations",
-    badge: "Illustrative shape",
+    title: "Analytics & telemetry",
+    rows: [
+      ["Historical data retention", "30 days", "12 months", "Custom"],
+      ["Scan counter updates", "Periodic", "Real-time", "Real-time"],
+      ["Hourly rush-hour patterns", "—", "✓", "✓"],
+      ["Store leaderboard", "—", "✓", "✓"],
+      ["CSV exports", "Monthly", "Daily / on demand", "Automated options"],
+    ],
   },
   {
-    name: "Wider rollout",
-    audience: "For broader deployments",
-    badge: "Illustrative shape",
+    title: "Integrations & hardware",
+    rows: [
+      ["Printable QR assets", "✓", "✓", "✓"],
+      ["Enterprise API sync", "—", "—", "✓"],
+      ["Custom webhooks & POS", "—", "Webhooks", "Custom integration"],
+    ],
   },
-] as const;
-
-const confirmationRows = [
-  "Store count and QR allocation",
-  "History window and exports",
-  "Support and handover model",
-  "Tax, invoicing and payment flow",
-] as const;
-
-const comparisonRows = [
-  { capability: "Store locations", detail: "Boundary must be confirmed" },
-  { capability: "Dynamic QR codes", detail: "Allowance must be confirmed" },
-  { capability: "History window", detail: "Retention must be confirmed" },
-  { capability: "CSV export", detail: "Availability must be confirmed" },
-  { capability: "Support", detail: "Channels must be confirmed" },
-] as const;
+  {
+    title: "Support & governance",
+    rows: [
+      ["Support channels", "Email", "Priority chat and email", "Dedicated support"],
+      ["Service commitments", "—", "—", "Custom SLA"],
+      ["Governance", "Organization access", "Team access", "Custom SSO and audit logs"],
+    ],
+  },
+];
 
 const faqs = [
-  {
-    question: "Are prices published?",
-    answer:
-      "No. This build does not show prices, discounts, plan limits or a billing cycle. Those details need verification before they can be published.",
-  },
-  {
-    question: "Is there a free trial?",
-    answer:
-      "No trial length or credit-card requirement is published here. Any future trial term must be confirmed against the real account and payment setup.",
-  },
-  {
-    question: "What happens to printed QR codes if plans change?",
-    answer:
-      "No paid plans are active in this build. If billing is enabled later, the terms must state what happens to printed codes when a plan lapses before any code is issued commercially.",
-  },
-  {
-    question: "When will these details be confirmed?",
-    answer:
-      "Plan boundaries, Razorpay capabilities, currency, GST and invoicing all need review before a public pricing page can be published.",
-  },
-] as const;
+  [
+    "What happens to my printed QR codes if I change or pause my subscription?",
+    "A printed code keeps the same link when you edit its destination. Routing during a plan pause will depend on the final subscription terms.",
+  ],
+  [
+    "How does the up-to-25-stores limit work in the Growth tier?",
+    "The preview shows up to 25 locations in one organization. Each location has its own set of QR links and analytics.",
+  ],
+  [
+    "Can I switch between monthly and yearly billing?",
+    "Use the toggle above to compare both billing options in the preview. Billing and plan changes are not active in this preview.",
+  ],
+  [
+    "What is your cancellation and refund policy?",
+    "Cancellation and refund terms are being drafted. Contact the team for the status of a specific rollout.",
+  ],
+  [
+    "Do we need special scanners, tablets, or in-store hardware?",
+    "Shoppers can scan a printed QR code with a standard smartphone camera. Use the counters and printed materials you already have.",
+  ],
+  [
+    "How do you filter bots and accidental scans?",
+    "StoreScan flags known automated traffic and shows estimated human scans alongside raw hits. The figures describe scan activity.",
+  ],
+];
 
 export default function PricingPage() {
   return (
-    <div className="space-y-16 py-4">
-      <PageIntro
-        eyebrow="Pricing details"
-        title="Plan details stay unpublished until they are verified"
-        description="This page keeps the structure of a pricing page without presenting a price, allowance, trial, discount or availability claim."
-      />
-
-      <div className="flex justify-center" aria-label="Billing cycle status">
-        <div className="inline-flex items-center rounded-full border border-line bg-card p-1.5 shadow-sm">
-          <span className="rounded-full bg-canvas px-4 py-2 text-sm font-semibold">
-            Billing cycle
-          </span>
-          <span className="px-4 py-2 text-sm text-muted">Not published</span>
-        </div>
-      </div>
-
-      <section aria-label="Illustrative plan shapes" className="grid gap-4 lg:grid-cols-3">
-        {planShapes.map((plan) => (
-          <article key={plan.name} className="card flex flex-col p-6">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-lg font-semibold">{plan.name}</h2>
-              <span className="public-chip">{plan.badge}</span>
-            </div>
-            <p className="mt-2 text-sm text-muted">{plan.audience}</p>
-
-            <div className="mt-6 rounded-control border border-line bg-canvas p-5">
-              <p className="text-3xl font-bold tracking-tight">—</p>
-              <p className="mt-1 text-xs uppercase tracking-wide text-muted">Price not published</p>
-            </div>
-
-            <ul className="mt-6 flex-1 space-y-3 text-sm text-muted">
-              {confirmationRows.map((row) => (
-                <li key={row} className="flex gap-2">
-                  <span
-                    aria-hidden="true"
-                    className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-primary"
-                  />
-                  <span>{row}</span>
-                </li>
-              ))}
-            </ul>
-
-            <Link
-              href="/contact"
-              className="btn-secondary mt-6 inline-flex items-center justify-center"
-            >
-              Ask about this shape
-            </Link>
-          </article>
-        ))}
-      </section>
-
-      <section aria-labelledby="comparison-heading" className="space-y-5">
-        <div className="mx-auto max-w-2xl text-center">
-          <p className="public-eyebrow">Comparison structure</p>
-          <h2 id="comparison-heading" className="mt-5 text-3xl font-bold tracking-tight">
-            Every field still needs a reviewed answer
-          </h2>
-          <p className="mt-3 text-sm leading-6 text-muted">
-            The rows mirror the questions a pricing table must answer. No cell is filled with an
-            invented number.
+    <div className="marketing-page marketing-wrap pricing-page">
+      <section className="marketing-hero is-centered">
+        <div>
+          <p className="marketing-pill">Retail pricing · Plan preview</p>
+          <h1>Simple pricing that scales with your store footprint</h1>
+          <p className="marketing-description">
+            Explore example prices and plan allowances for your fleet. Contact StoreScan for current
+            availability.
           </p>
         </div>
+      </section>
 
-        <div className="card overflow-x-auto">
-          <table className="w-full min-w-[720px] text-left text-sm">
-            <thead className="bg-canvas text-xs uppercase tracking-wide text-muted">
+      <PricingPlans />
+
+      <section className="marketing-section marketing-split pricing-floor">
+        <div className="marketing-reveal">
+          <MarketingHeading
+            eyebrow="Retail floor telemetry"
+            title="Designed for registers, trial rooms, and entrance lobbies"
+          >
+            Print QR codes for standard acrylic stands and update the destination when a festival,
+            sale, or seasonal campaign changes.
+          </MarketingHeading>
+          <div className="marketing-grid pricing-floor-stats">
+            <div>
+              <strong>0</strong>
+              <small>Dedicated scanners</small>
+            </div>
+            <div>
+              <strong>A6 &amp; 4×6</strong>
+              <small>Countertop formats</small>
+            </div>
+            <div>
+              <strong>Reusable</strong>
+              <small>Printed QR links</small>
+            </div>
+          </div>
+        </div>
+        <Image
+          className="pricing-photo marketing-reveal"
+          src="/assets/pricing-retail-counter.webp"
+          alt="A printed QR standee beside a laptop at a retail checkout"
+          width={441}
+          height={232}
+          sizes="(min-width: 864px) 42vw, 100vw"
+        />
+      </section>
+
+      <section className="marketing-section" aria-labelledby="plan-comparison">
+        <div className="marketing-reveal">
+          <MarketingHeading id="plan-comparison" centered title="Compare all features across tiers">
+            Compare the allowances, analytics, and support proposed for each tier.
+          </MarketingHeading>
+        </div>
+        <div
+          className="pricing-table-wrap marketing-reveal"
+          tabIndex={0}
+          role="region"
+          aria-labelledby="plan-comparison"
+        >
+          <table className="pricing-table">
+            <thead>
               <tr>
-                <th className="px-5 py-4 font-medium">Capability</th>
-                <th className="px-5 py-4 font-medium">Small fleet</th>
-                <th className="px-5 py-4 font-medium">Multi-store</th>
-                <th className="px-5 py-4 font-medium">Wider rollout</th>
+                <th scope="col">Capabilities</th>
+                <th scope="col">
+                  Starter<small>5 stores</small>
+                </th>
+                <th scope="col">
+                  Growth<small>25 stores</small>
+                </th>
+                <th scope="col">
+                  Business<small>Custom</small>
+                </th>
               </tr>
             </thead>
-            <tbody>
-              {comparisonRows.map((row) => (
-                <tr key={row.capability} className="border-t border-line">
-                  <td className="px-5 py-4">
-                    <span className="font-medium">{row.capability}</span>
-                    <span className="mt-1 block text-xs text-muted">{row.detail}</span>
-                  </td>
-                  <td className="px-5 py-4 text-muted">To confirm</td>
-                  <td className="px-5 py-4 text-muted">To confirm</td>
-                  <td className="px-5 py-4 text-muted">To confirm</td>
+            {comparison.map(({ title, rows }) => (
+              <tbody key={title}>
+                <tr className="pricing-table-category">
+                  <th colSpan={4} scope="rowgroup">
+                    {title}
+                  </th>
                 </tr>
-              ))}
-            </tbody>
+                {rows.map(([label, ...values]) => (
+                  <tr key={label}>
+                    <th scope="row">{label}</th>
+                    {values.map((value, index) => (
+                      <td key={index}>
+                        {value === "✓" ? (
+                          <>
+                            <span aria-hidden="true">✓</span>
+                            <span className="sr-only">Included</span>
+                          </>
+                        ) : value === "—" ? (
+                          <>
+                            <span aria-hidden="true">—</span>
+                            <span className="sr-only">Unavailable</span>
+                          </>
+                        ) : (
+                          value
+                        )}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            ))}
           </table>
         </div>
       </section>
 
-      <section aria-labelledby="faq-heading" className="space-y-5">
-        <div className="mx-auto max-w-2xl text-center">
-          <p className="public-eyebrow">Common inquiries</p>
-          <h2 id="faq-heading" className="mt-5 text-3xl font-bold tracking-tight">
-            Pricing questions we cannot answer yet
-          </h2>
+      <section id="faq" className="marketing-section pricing-faq">
+        <div className="marketing-reveal">
+          <MarketingHeading centered eyebrow="Common inquiries" title="Frequently Asked Questions">
+            Billing, printed QR codes, and store analytics.
+          </MarketingHeading>
         </div>
-        <div className="mx-auto grid max-w-3xl gap-3">
-          {faqs.map((faq) => (
-            <details key={faq.question} className="card p-5">
-              <summary className="cursor-pointer font-semibold">{faq.question}</summary>
-              <p className="mt-3 text-sm leading-6 text-muted">{faq.answer}</p>
+        <div>
+          {faqs.map(([question, answer]) => (
+            <details key={question} name="pricing-faq">
+              <summary>
+                {question}
+                <span aria-hidden="true" />
+              </summary>
+              <p>{answer}</p>
             </details>
           ))}
         </div>
       </section>
 
-      <section className="card p-8 text-center">
-        <p className="public-kicker">Pilot details</p>
-        <h2 className="mt-2 text-2xl font-semibold">Ask before anything is published</h2>
-        <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-muted">
-          The pilot planning target is 24 stores and 96 QR codes. That is a scope note, not a plan
-          limit, capacity guarantee or price.
-        </p>
-        <Link href="/contact" className="btn-primary mt-6 inline-flex items-center">
-          Contact for pilot details
-        </Link>
-      </section>
+      <MarketingCta
+        eyebrow="Explore StoreScan"
+        title="Ready to put your store’s QR scan data to work?"
+        primary="Explore the demo"
+        primaryHref="/#demo"
+      >
+        See the dashboard with example data, or schedule a walkthrough to discuss your stores.
+      </MarketingCta>
     </div>
   );
 }

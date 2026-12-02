@@ -1,9 +1,13 @@
 import type { Permission } from "@/features/auth/permissions";
+import { prismaChannelRepository } from "@/features/channels/repository";
+import type { ChannelRepository } from "@/features/channels/types";
+import { prismaStoreRepository } from "@/features/stores/repository";
+import type { StoreRepository } from "@/features/stores/types";
 import type { ApiErrorCode } from "@/lib/api/response";
 import type { TenantContext } from "@/lib/auth/context";
 import { InvalidDestinationError, validateDestinationUrl } from "./destination";
 import { prismaQrCodeRepository } from "./repository";
-import type { ListQrCodesQuery, UpdateQrCodeInput } from "./schemas";
+import type { CreateQrCodeInput, ListQrCodesQuery, UpdateQrCodeInput } from "./schemas";
 import type { QrCodeRepository, QrCodeView } from "./types";
 import { toQrCodeView } from "./views";
 
@@ -20,10 +24,14 @@ export class QrServiceError extends Error {
 
 export interface QrServiceDeps {
   qrCodes: QrCodeRepository;
+  channels?: Pick<ChannelRepository, "findById">;
+  stores?: Pick<StoreRepository, "findById">;
 }
 
 export const defaultQrDeps: QrServiceDeps = {
   qrCodes: prismaQrCodeRepository,
+  channels: prismaChannelRepository,
+  stores: prismaStoreRepository,
 };
 
 function assertPermission(context: TenantContext, permission: Permission): void {
@@ -43,6 +51,16 @@ export async function listQrCodes(
   return rows.map(toQrCodeView);
 }
 
+export async function listWorkspaceQrCodes(
+  context: TenantContext,
+  storeId?: string,
+  deps: QrServiceDeps = defaultQrDeps,
+): Promise<QrCodeView[]> {
+  assertPermission(context, "links:read");
+  const rows = await deps.qrCodes.list({ companyId: context.companyId, storeId, limit: null });
+  return rows.map(toQrCodeView);
+}
+
 export async function getQrCodeForDownload(
   context: TenantContext,
   qrCodeId: string,
@@ -55,7 +73,65 @@ export async function getQrCodeForDownload(
   return toQrCodeView(qr);
 }
 
-/** The slug is never accepted or changed here; only destination/state are editable. */
+export async function createQrCode(
+  context: TenantContext,
+  input: CreateQrCodeInput,
+  deps: QrServiceDeps = defaultQrDeps,
+): Promise<QrCodeView> {
+  assertPermission(context, "links:write");
+
+  const stores = deps.stores ?? prismaStoreRepository;
+  const channels = deps.channels ?? prismaChannelRepository;
+  const store = await stores.findById({
+    companyId: context.companyId,
+    storeId: input.storeId,
+  });
+  if (!store) throw new QrServiceError("NOT_FOUND", "Store not found", 404);
+
+  const channel = await channels.findById({
+    companyId: context.companyId,
+    channelId: input.channelId,
+  });
+  if (!channel) throw new QrServiceError("NOT_FOUND", "Channel not found", 404);
+  if (channel.archivedAt) {
+    throw new QrServiceError(
+      "BAD_REQUEST",
+      "Archived channels cannot be used for new QR codes",
+      400,
+    );
+  }
+
+  let destinationUrl = input.destinationUrl;
+  if (input.reuseQrId) {
+    const source = await deps.qrCodes.findById({
+      companyId: context.companyId,
+      qrCodeId: input.reuseQrId,
+    });
+    if (!source) throw new QrServiceError("NOT_FOUND", "Source QR code not found", 404);
+    destinationUrl = source.destinationUrl;
+  }
+  if (!destinationUrl) {
+    throw new QrServiceError("BAD_REQUEST", "Destination URL is required", 400);
+  }
+
+  try {
+    validateDestinationUrl(destinationUrl);
+  } catch (error) {
+    if (error instanceof InvalidDestinationError) {
+      throw new QrServiceError("INVALID_DESTINATION", error.message, 422);
+    }
+    throw error;
+  }
+
+  const qr = await deps.qrCodes.create({
+    companyId: context.companyId,
+    storeId: input.storeId,
+    channelId: input.channelId,
+    destinationUrl,
+  });
+  return toQrCodeView(qr);
+}
+
 export async function updateQrCode(
   context: TenantContext,
   qrCodeId: string,

@@ -40,7 +40,6 @@ function makeDeps() {
         eventType: input.eventType,
       }),
     ),
-    resetPending: vi.fn(async () => undefined),
     markProcessed: vi.fn(async () => undefined),
     markFailed: vi.fn(async () => undefined),
   };
@@ -80,7 +79,7 @@ describe("processClerkWebhook", () => {
   it("detects a replay that arrives with a new svix-id", async () => {
     const { deps, inbox, companies } = makeDeps();
     vi.mocked(inbox.findByProviderEventId).mockResolvedValueOnce(
-      makeRecord({ state: "PROCESSED", deliveryId: "msg_1" }),
+      makeRecord({ state: "PROCESSED", deliveryId: "msg_1", processedAt: new Date() }),
     );
 
     const result = await processClerkWebhook(
@@ -116,14 +115,16 @@ describe("processClerkWebhook", () => {
 
     expect(result).toEqual({ status: "processed" });
     expect(inbox.findByProviderEventId).toHaveBeenCalledWith(organizationCreatedKey);
-    expect(inbox.resetPending).toHaveBeenCalledWith("inbox_1");
     expect(inbox.createPending).not.toHaveBeenCalled();
     expect(companies.upsertFromOrganization).toHaveBeenCalledOnce();
   });
 
-  it("treats a concurrent inbox claim as a duplicate", async () => {
+  it("skips a concurrent claim after the other delivery has completed", async () => {
     const { deps, inbox, companies } = makeDeps();
     vi.mocked(inbox.createPending).mockResolvedValueOnce(null);
+    vi.mocked(inbox.findByProviderEventId)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(makeRecord({ state: "PROCESSED", processedAt: new Date() }));
 
     const result = await processClerkWebhook(
       {
@@ -141,6 +142,18 @@ describe("processClerkWebhook", () => {
       }),
     );
     expect(companies.upsertFromOrganization).not.toHaveBeenCalled();
+  });
+
+  it("processes a PENDING delivery left by a crash after inbox insertion", async () => {
+    const { deps, inbox, companies } = makeDeps();
+    vi.mocked(inbox.findByProviderEventId).mockResolvedValueOnce(makeRecord());
+
+    await expect(
+      processClerkWebhook({ event: organizationCreated, providerEventId: "msg_retry" }, deps),
+    ).resolves.toEqual({ status: "processed" });
+    expect(inbox.createPending).not.toHaveBeenCalled();
+    expect(companies.upsertFromOrganization).toHaveBeenCalledOnce();
+    expect(inbox.markProcessed).toHaveBeenCalledWith("inbox_1");
   });
 
   it("marks failed events so Clerk can retry", async () => {

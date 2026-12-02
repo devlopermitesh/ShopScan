@@ -126,7 +126,9 @@ export function getConfigSummary(): ConfigSummary {
     clerk,
     database: Boolean(env.DATABASE_URL && env.DIRECT_URL),
     razorpay: Boolean(
-      env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET && env.RAZORPAY_WEBHOOK_SECRET,
+      env.RAZORPAY_KEY_ID?.startsWith("rzp_test_") &&
+      env.RAZORPAY_KEY_SECRET &&
+      env.RAZORPAY_WEBHOOK_SECRET,
     ),
     redis: Boolean(env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_TOKEN),
     durableScanQueue: Boolean(env.SCAN_EVENTS_QUEUE_URL),

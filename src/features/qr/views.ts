@@ -1,3 +1,4 @@
+import { channelAccent } from "@/features/channels/meta";
 import { isDemoDestinationUrl } from "./destination";
 import { buildShortUrl } from "./short-url";
 import type { QrCodeView, QrCodeWithStore } from "./types";
@@ -9,7 +10,11 @@ export function toQrCodeView(qr: QrCodeWithStore): QrCodeView {
     storeName: qr.store.name,
     city: qr.store.city,
     storeActive: qr.store.isActive && qr.store.deletedAt === null,
-    channel: qr.channel,
+    channelId: qr.channelId,
+    channel: qr.channel.key,
+    channelName: qr.channel.name,
+    channelIcon: qr.channel.icon,
+    channelAccent: channelAccent(qr.channel.icon),
     slug: qr.slug,
     shortUrl: buildShortUrl(qr.slug),
     destinationUrl: qr.destinationUrl,

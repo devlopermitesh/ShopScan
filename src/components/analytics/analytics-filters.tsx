@@ -1,13 +1,11 @@
 import Link from "next/link";
-import { CHANNEL_META } from "@/features/qr/channel-meta";
+import type { ReactNode } from "react";
+import { WorkspaceIcon } from "@/components/layout/workspace-icon";
 import { resolveBusinessRange } from "@/features/analytics/date-range";
-import {
-  ANALYTICS_CHANNEL_TOKENS,
-  analyticsHref,
-  type AnalyticsUrlState,
-} from "@/features/analytics/tokens";
+import { analyticsHref, type AnalyticsUrlState } from "@/features/analytics/tokens";
+import { ExportCsv } from "./workspace-ui";
 
-const DATE_CHIPS = [
+const dateChips = [
   { key: "today", label: "Today" },
   { key: "7d", label: "7 days" },
   { key: "30d", label: "30 days" },
@@ -19,11 +17,23 @@ interface AnalyticsFiltersProps {
   state: AnalyticsUrlState;
   showSearch?: boolean;
   canExport?: boolean;
+  showChannels?: boolean;
+  channelTabs?: boolean;
+  channels?: Array<{ key: string; label: string; accent: string }>;
+  actions?: ReactNode;
+  searchSummary?: ReactNode;
 }
 
-function channelLabel(token: string): string {
-  if (token === "all") return "All";
-  return CHANNEL_META[token.toUpperCase() as keyof typeof CHANNEL_META]?.label ?? token;
+function StateFields({
+  state,
+  fields,
+}: {
+  state: AnalyticsUrlState;
+  fields: Array<keyof AnalyticsUrlState>;
+}) {
+  return fields.map((field) =>
+    state[field] ? <input key={field} type="hidden" name={field} value={state[field]} /> : null,
+  );
 }
 
 export function AnalyticsFilters({
@@ -31,145 +41,132 @@ export function AnalyticsFilters({
   state,
   showSearch = false,
   canExport = false,
+  showChannels = true,
+  channelTabs = false,
+  channels = [],
+  actions,
+  searchSummary,
 }: AnalyticsFiltersProps) {
   const customDefaults =
     state.from && state.to
       ? { from: state.from, to: state.to }
       : resolveBusinessRange({ range: "30d" });
-  const channelPath = state.channel && state.channel !== "all" ? state.channel : "instagram";
+  const clearPaging = { cursor: undefined, page: undefined };
 
   return (
-    <div className="space-y-3">
-      <div className="card flex flex-wrap items-center gap-3 p-4">
-        <div className="flex flex-wrap gap-2" aria-label="Date range">
-          {DATE_CHIPS.map((chip) => {
-            const active = (state.range ?? "30d") === chip.key;
-            return (
-              <Link
-                key={chip.key}
-                href={analyticsHref(basePath, state, { range: chip.key, cursor: undefined })}
-                aria-current={active ? "page" : undefined}
-                className={`rounded-control border px-3 py-1.5 text-sm ${
-                  active
-                    ? "border-primary bg-primary text-white"
-                    : "border-line text-muted hover:text-ink"
-                }`}
-              >
-                {chip.label}
-              </Link>
-            );
-          })}
-        </div>
-
-        <div className="flex flex-wrap gap-2" aria-label="Channel filter">
-          {ANALYTICS_CHANNEL_TOKENS.map((token) => {
-            const active = (state.channel ?? "all") === token;
-            return (
-              <Link
-                key={token}
-                href={analyticsHref(basePath, state, { channel: token, cursor: undefined })}
-                aria-current={active ? "page" : undefined}
-                className={`rounded-control border px-3 py-1.5 text-sm ${
-                  active ? "border-ink bg-ink text-white" : "border-line text-muted hover:text-ink"
-                }`}
-              >
-                {channelLabel(token)}
-              </Link>
-            );
-          })}
-        </div>
-
-        <Link
-          href={analyticsHref(`/app/channels/${channelPath}`, state, {
-            cursor: undefined,
-            left: undefined,
-            right: undefined,
-          })}
-          className="ml-auto text-sm text-primary underline"
+    <div className="workspace-filter-stack">
+      <div className="workspace-filter-toolbar">
+        <div
+          className={`workspace-filter-groups${channelTabs ? " workspace-filter-groups-tabs" : ""}`}
         >
-          Channel view
-        </Link>
+          <nav className="workspace-filter-dates" aria-label="Date range">
+            {dateChips.map(({ key, label }) => (
+              <Link
+                key={key}
+                href={analyticsHref(basePath, state, {
+                  ...clearPaging,
+                  range: key,
+                  ...(key === "custom" ? customDefaults : {}),
+                })}
+                aria-current={(state.range ?? "30d") === key ? "true" : undefined}
+              >
+                {key === "custom" && <WorkspaceIcon name="calendar" width="14" height="14" />}
+                {label}
+              </Link>
+            ))}
+          </nav>
+          {showChannels && (
+            <nav
+              className="workspace-filter-channels"
+              aria-label={channelTabs ? "Channel pages" : "Channel filter"}
+            >
+              {(!channelTabs
+                ? [{ key: "all", label: "All", accent: "" }, ...channels]
+                : channels
+              ).map(({ key, label, accent }) => (
+                <Link
+                  key={key}
+                  href={analyticsHref(channelTabs ? `/app/channels/${key}` : basePath, state, {
+                    ...clearPaging,
+                    channel: key,
+                  })}
+                  aria-current={(state.channel ?? "all") === key ? "true" : undefined}
+                >
+                  {key !== "all" && <span className="workspace-dot" style={{ color: accent }} />}
+                  {label}
+                </Link>
+              ))}
+            </nav>
+          )}
+        </div>
+        {(canExport || actions) && (
+          <div className="workspace-actions">
+            {canExport && <ExportCsv state={state} />}
+            {actions}
+          </div>
+        )}
       </div>
-
       {state.range === "custom" && (
-        <form method="get" className="card flex flex-wrap items-end gap-3 p-4">
+        <form action={basePath} method="get" className="workspace-card workspace-filter-form">
           <input type="hidden" name="range" value="custom" />
-          <input type="hidden" name="channel" value={state.channel ?? "all"} />
-          {showSearch && state.search ? (
-            <input type="hidden" name="search" value={state.search} />
-          ) : null}
-          {showSearch && state.sort ? <input type="hidden" name="sort" value={state.sort} /> : null}
-          <label className="flex flex-col gap-1 text-sm">
+          <StateFields state={state} fields={["channel", "sort", "search", "left", "right"]} />
+          <label>
             From (IST)
             <input
+              className="workspace-field"
               type="date"
               name="from"
               defaultValue={customDefaults.from}
-              className="min-h-11 rounded-control border border-line bg-card px-3"
+              required
             />
           </label>
-          <label className="flex flex-col gap-1 text-sm">
-            To (IST, exclusive)
+          <label>
+            To (exclusive)
             <input
+              className="workspace-field"
               type="date"
               name="to"
               defaultValue={customDefaults.to}
-              className="min-h-11 rounded-control border border-line bg-card px-3"
+              required
             />
           </label>
-          <button type="submit" className="btn-primary">
-            Apply
+          <button type="submit" className="workspace-button workspace-button-primary">
+            Apply dates
           </button>
         </form>
       )}
-
       {showSearch && (
-        <form method="get" className="card flex flex-wrap items-end gap-3 p-4">
-          <input type="hidden" name="range" value={state.range ?? "30d"} />
-          <input type="hidden" name="channel" value={state.channel ?? "all"} />
-          {state.range === "custom" && state.from ? (
-            <input type="hidden" name="from" value={state.from} />
-          ) : null}
-          {state.range === "custom" && state.to ? (
-            <input type="hidden" name="to" value={state.to} />
-          ) : null}
-          <label className="flex min-w-52 flex-1 flex-col gap-1 text-sm">
-            Search stores
+        <form
+          action={basePath}
+          method="get"
+          className="workspace-card workspace-filter-form workspace-directory-filters"
+        >
+          <StateFields state={state} fields={["range", "channel", "from", "to"]} />
+          <label className="workspace-search">
+            <WorkspaceIcon name="search" />
+            <span className="sr-only">Search stores</span>
             <input
+              className="workspace-field"
+              type="search"
               name="search"
+              maxLength={80}
               defaultValue={state.search ?? ""}
-              className="min-h-11 rounded-control border border-line bg-card px-3"
+              placeholder="Search stores by name or city"
             />
           </label>
-          <label className="flex flex-col gap-1 text-sm">
-            Sort
-            <select
-              name="sort"
-              defaultValue={state.sort ?? "most"}
-              className="min-h-11 rounded-control border border-line bg-card px-3"
-            >
+          {searchSummary}
+          <label className="workspace-sort">
+            <span>Sort</span>
+            <select className="workspace-field" name="sort" defaultValue={state.sort ?? "most"}>
               <option value="most">Most scans</option>
               <option value="least">Least scans</option>
               <option value="fastest">Fastest growing</option>
             </select>
           </label>
-          <button type="submit" className="btn-primary">
+          <button type="submit" className="workspace-button workspace-button-secondary">
             Apply
           </button>
         </form>
-      )}
-
-      {canExport && (
-        <p className="text-sm text-muted">
-          Need a spreadsheet?{" "}
-          <Link
-            href={analyticsHref("/api/v1/reports/export", state)}
-            className="text-primary underline"
-          >
-            Export CSV
-          </Link>
-          .
-        </p>
       )}
     </div>
   );

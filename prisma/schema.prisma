@@ -12,13 +12,6 @@ datasource db {
   provider = "postgresql"
 }
 
-enum Channel {
-  INSTAGRAM
-  FACEBOOK
-  GOOGLE_REVIEW
-  WEBSITE
-}
-
 enum QRStatus {
   ACTIVE
   PAUSED
@@ -33,12 +26,19 @@ enum DeviceType {
 }
 
 enum SubStatus {
+  NONE
   PENDING
   TRIALING
   ACTIVE
   PAST_DUE
   CANCELED
   EXPIRED
+  PAUSED
+}
+
+enum SubscriptionSource {
+  RAZORPAY
+  ACCESS_CODE
 }
 
 enum WebhookState {
@@ -48,20 +48,21 @@ enum WebhookState {
 }
 
 model Company {
-  id          String         @id @default(cuid())
-  clerkOrgId  String         @unique
-  name        String
-  reportEmail String?
-  timezone    String         @default("Asia/Kolkata")
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
-  stores      Store[]
-  qrCodes     QRCode[]
-  scans       Scan[]
-  scanDaily   ScanDaily[]
+  id           String        @id @default(cuid())
+  clerkOrgId   String        @unique
+  name         String
+  reportEmail  String?
+  timezone     String        @default("Asia/Kolkata")
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  stores       Store[]
+  channels     Channel[]
+  qrCodes      QRCode[]
+  scans        Scan[]
+  scanDaily    ScanDaily[]
   subscription Subscription?
   integrations Integration[]
-  auditLogs   AuditLog[]
+  auditLogs    AuditLog[]
 
   @@index([createdAt])
 }
@@ -85,11 +86,30 @@ model Store {
   @@index([companyId, deletedAt])
 }
 
+model Channel {
+  id                   String   @id @default(cuid())
+  companyId            String
+  key                  String
+  name                 String
+  icon                 String   @default("generic")
+  defaultDestinationUrl String?
+  archivedAt           DateTime?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  company              Company  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  qrCodes              QRCode[]
+  scans                Scan[]
+
+  @@unique([companyId, key])
+  @@unique([id, companyId])
+  @@index([companyId, archivedAt])
+}
+
 model QRCode {
   id             String      @id @default(cuid())
   companyId      String
   storeId        String
-  channel        Channel
+  channelId      String
   slug           String      @unique // immutable, never recycled
   destinationUrl String
   status         QRStatus    @default(ACTIVE)
@@ -97,11 +117,12 @@ model QRCode {
   updatedAt      DateTime    @updatedAt
   company        Company     @relation(fields: [companyId], references: [id], onDelete: Restrict)
   store          Store       @relation(fields: [storeId, companyId], references: [id, companyId], onDelete: Restrict)
+  channel        Channel     @relation(fields: [channelId, companyId], references: [id, companyId], onDelete: Restrict)
   scans          Scan[]
   scanDaily      ScanDaily[]
 
   @@unique([id, companyId])
-  @@unique([storeId, channel])
+  @@unique([storeId, channelId])
   @@index([companyId, storeId])
 }
 
@@ -112,7 +133,7 @@ model Scan {
   companyId    String
   storeId      String
   qrCodeId     String
-  channel      Channel
+  channelId    String
   scannedAt    DateTime   @default(now())
   deviceType   DeviceType @default(OTHER)
   os           String?
@@ -123,10 +144,12 @@ model Scan {
   company      Company    @relation(fields: [companyId], references: [id], onDelete: Restrict)
   store        Store      @relation(fields: [storeId, companyId], references: [id, companyId], onDelete: Restrict)
   qrCode       QRCode     @relation(fields: [qrCodeId, companyId], references: [id, companyId], onDelete: Restrict)
+  channel      Channel    @relation(fields: [channelId, companyId], references: [id, companyId], onDelete: Restrict)
 
   @@index([companyId, scannedAt])
   @@index([storeId, scannedAt])
   @@index([qrCodeId, scannedAt])
+  @@index([companyId, channelId, scannedAt])
 }
 
 /// Business-day rollup. `date` is Asia/Kolkata; `isBot` is part of the key so bots
@@ -151,7 +174,7 @@ model Plan {
   id             String         @id @default(cuid())
   code           String         @unique
   name           String
-  storeLimit     Int
+  capabilities   Json
   pricePaise     Int? // integer, not float
   currency       String         @default("INR")
   razorpayPlanId String?        @unique
@@ -162,19 +185,27 @@ model Plan {
 /// Exactly one current Subscription per Company; history lives in PaymentEvent
 /// (and a dedicated history table should be added if business requires it).
 model Subscription {
-  id               String    @id @default(cuid())
-  companyId        String    @unique
-  planId           String
-  provider         String    @default("razorpay")
-  providerSubId    String?   @unique
-  status           SubStatus @default(PENDING)
-  trialEnd         DateTime?
-  currentPeriodEnd DateTime?
-  canceledAt       DateTime?
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
-  company          Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  plan             Plan      @relation(fields: [planId], references: [id])
+  id                String             @id @default(cuid())
+  companyId         String             @unique
+  planId            String
+  provider          String             @default("razorpay")
+  providerSubId     String?            @unique
+  status            SubStatus          @default(NONE)
+  source            SubscriptionSource @default(RAZORPAY)
+  pastDueSince      DateTime?
+  trialEnd          DateTime?
+  currentPeriodEnd  DateTime?
+  canceledAt        DateTime?
+  nextChargeAt      DateTime?
+  cancelRequestedAt DateTime?
+  checkoutAttemptId String?
+  checkoutExpiresAt DateTime?
+  providerEventAt   DateTime?
+  providerPaidCount Int                @default(0)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  company           Company            @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  plan              Plan               @relation(fields: [planId], references: [id])
 
   @@index([companyId, status])
 }
@@ -192,6 +223,7 @@ model PaymentEvent {
   errorMessage    String?
 
   @@index([providerSubId, receivedAt])
+  @@index([provider, processedAt, receivedAt])
 }
 
 model Integration {

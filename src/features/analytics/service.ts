@@ -1,4 +1,5 @@
-import { Channel, type DeviceType } from "@/generated/prisma/client";
+import type { DeviceType } from "@/generated/prisma/client";
+import { channelPresentation } from "@/features/channels/presentation";
 import type { ApiErrorCode } from "@/lib/api/response";
 import type { TenantContext } from "@/lib/auth/context";
 import { toCsv, type CsvValue } from "./csv";
@@ -13,6 +14,7 @@ import type {
   AnalyticsMetadata,
   AnalyticsRepository,
   AnalyticsSummary,
+  ChannelOption,
   ChannelResult,
   ChangeSummary,
   CompareResult,
@@ -50,13 +52,6 @@ export const defaultAnalyticsDeps: AnalyticsServiceDeps = {
   now: () => new Date(),
 };
 
-const ALL_CHANNELS = [
-  Channel.INSTAGRAM,
-  Channel.FACEBOOK,
-  Channel.GOOGLE_REVIEW,
-  Channel.WEBSITE,
-] as const;
-
 const DEVICE_ORDER: readonly DeviceType[] = ["MOBILE", "DESKTOP", "TABLET", "OTHER"];
 
 function assertPermission(context: TenantContext, permission: "reports:read" | "reports:export") {
@@ -65,10 +60,10 @@ function assertPermission(context: TenantContext, permission: "reports:read" | "
   }
 }
 
-export function channelFromToken(token: string): Channel | undefined {
-  if (token === "all") return undefined;
-  const found = ALL_CHANNELS.find((channel) => channel.toLowerCase() === token);
-  return found ?? undefined;
+export function channelFromToken(token: string): string | undefined {
+  const key = token.trim().toLowerCase().replace(/-/g, "_");
+  if (!key || key === "all") return undefined;
+  return key;
 }
 
 function emptyTotals(): Totals {
@@ -104,8 +99,8 @@ function totalsFromSummary(summary: AnalyticsSummary): Totals {
   return result;
 }
 
-function dailySeries(summary: AnalyticsSummary, range: BusinessDateRange): DailyPoint[] {
-  const points = new Map(summary.byDate.map((point) => [point.date, point]));
+function dailySeries(byDate: DailyPoint[], range: BusinessDateRange): DailyPoint[] {
+  const points = new Map(byDate.map((point) => [point.date, point]));
   const series: DailyPoint[] = [];
 
   for (let date = range.from; date < range.to; date = addBusinessDays(date, 1)) {
@@ -125,10 +120,10 @@ function deviceSplit(summary: AnalyticsSummary): DeviceSlice[] {
 function channelSplit(
   summary: AnalyticsSummary,
   metadata: AnalyticsMetadata,
-  onlyChannel?: Channel,
+  onlyChannel?: string,
 ) {
   const channelByQr = new Map(metadata.qrCodes.map((qr) => [qr.id, qr.channel]));
-  const totalsByChannel = new Map<Channel, Totals>();
+  const totalsByChannel = new Map<string, Totals>();
 
   for (const slice of summary.byQrCode) {
     const channel = channelByQr.get(slice.qrCodeId);
@@ -138,15 +133,24 @@ function channelSplit(
     totalsByChannel.set(channel, entry);
   }
 
-  return (onlyChannel ? [onlyChannel] : ALL_CHANNELS).map((channel) => ({
-    channel,
-    ...(totalsByChannel.get(channel) ?? emptyTotals()),
-  }));
+  const metaByKey = new Map(metadata.channels.map((channel) => [channel.key, channel]));
+  const channels = onlyChannel ? [onlyChannel] : metadata.channels.map((channel) => channel.key);
+  return channels.map((channel) => {
+    const meta = metaByKey.get(channel);
+    const presentation = channelPresentation(channel, meta?.name);
+    return {
+      channel,
+      name: presentation.label,
+      accent: meta?.accent ?? presentation.accent,
+      icon: meta?.icon ?? presentation.icon,
+      ...(totalsByChannel.get(channel) ?? emptyTotals()),
+    };
+  });
 }
 
 interface StoreTotals {
   totals: Totals;
-  channelMix: Map<Channel, Totals>;
+  channelMix: Map<string, Totals>;
 }
 
 function storeTotals(summary: AnalyticsSummary, metadata: AnalyticsMetadata) {
@@ -178,6 +182,10 @@ function buildStoreRows(
   const currentByStore = storeTotals(current, metadata);
   const previousByStore = storeTotals(previous, metadata);
   const needle = search?.trim().toLowerCase();
+  const activeCodes = new Map<string, number>();
+  for (const qr of metadata.qrCodes) {
+    if (qr.active) activeCodes.set(qr.storeId, (activeCodes.get(qr.storeId) ?? 0) + 1);
+  }
 
   const rows = metadata.stores
     .filter(
@@ -189,11 +197,17 @@ function buildStoreRows(
     .map((store) => {
       const now = currentByStore.get(store.id)?.totals ?? emptyTotals();
       const before = previousByStore.get(store.id)?.totals ?? emptyTotals();
-      const mix = currentByStore.get(store.id)?.channelMix ?? new Map<Channel, Totals>();
-      const channelMix = ALL_CHANNELS.map((channel) => ({
-        channel,
-        ...(mix.get(channel) ?? emptyTotals()),
-      }));
+      const mix = currentByStore.get(store.id)?.channelMix ?? new Map<string, Totals>();
+      const channelMix = metadata.channels.map((channel) => {
+        const presentation = channelPresentation(channel.key, channel.name);
+        return {
+          channel: channel.key,
+          name: presentation.label,
+          accent: channel.accent,
+          icon: channel.icon,
+          ...(mix.get(channel.key) ?? emptyTotals()),
+        };
+      });
 
       return {
         storeId: store.id,
@@ -204,6 +218,7 @@ function buildStoreRows(
         previous: before,
         changePct: changePct(now.humanScans, before.humanScans),
         channelMix,
+        activeQrCount: store.isActive ? (activeCodes.get(store.id) ?? 0) : 0,
       } satisfies StoreRow;
     });
 
@@ -234,7 +249,10 @@ function topStore(rows: StoreRow[]) {
 }
 
 function topChannel(rows: ReturnType<typeof channelSplit>) {
-  const first = rows.filter((row) => row.humanScans > 0).at(0);
+  const first = rows.reduce<(typeof rows)[number] | null>(
+    (best, row) => (row.humanScans > (best?.humanScans ?? 0) ? row : best),
+    null,
+  );
   return first ? { channel: first.channel, humanScans: first.humanScans } : null;
 }
 
@@ -246,12 +264,18 @@ async function loadWindow(
 ) {
   const range = resolveBusinessRange(query, deps.now());
   const previous = previousBusinessRange(range);
+  const metadata = await deps.analytics.metadata(companyId);
   const channel = channelFromToken(query.channel);
 
-  const [current, prior, metadata] = await Promise.all([
-    deps.analytics.summarize({ companyId, range, channel, storeId }),
+  const [current, prior] = await Promise.all([
+    deps.analytics.summarize({
+      companyId,
+      range,
+      channel,
+      storeId,
+      ...(storeId ? { includeQrDaily: true } : {}),
+    }),
     deps.analytics.summarize({ companyId, range: previous, channel, storeId }),
-    deps.analytics.metadata(companyId),
   ]);
 
   return { range, current, prior, metadata, channel };
@@ -270,14 +294,16 @@ export async function getOverview(
   );
   const rows = buildStoreRows(current, prior, metadata, undefined, "most");
   const split = channelSplit(current, metadata, channel);
+  const leadingChannel = topChannel(split);
 
   return {
     period: periodFor(range),
     totals: totalsFromSummary(current),
     topStore: topStore(rows),
-    topChannel: topChannel(split),
+    topChannel: leadingChannel,
+    topChannelLabel: split.find((slice) => slice.channel === leadingChannel?.channel)?.name,
     comparison: changeSummary(totalsFromSummary(current), totalsFromSummary(prior)),
-    dailySeries: dailySeries(current, range),
+    dailySeries: dailySeries(current.byDate, range),
     channelSplit: split,
     deviceSplit: deviceSplit(current),
     topStores: rows.slice(0, 5),
@@ -293,8 +319,8 @@ export async function listAnalyticsStores(
   const { current, prior, metadata } = await loadWindow(context.companyId, query, deps);
   const rows = buildStoreRows(current, prior, metadata, query.search, query.sort);
 
-  const start = query.cursor ? rows.findIndex((row) => row.storeId === query.cursor) + 1 : 0;
-  if (query.cursor && start === 0) {
+  const start = query.cursor ? rows.findIndex((row) => row.storeId === query.cursor) : 0;
+  if (start < 0) {
     throw new AnalyticsServiceError("BAD_REQUEST", "Invalid cursor", 400);
   }
 
@@ -302,6 +328,51 @@ export async function listAnalyticsStores(
   return {
     items,
     nextCursor: rows[start + query.limit]?.storeId ?? null,
+  };
+}
+
+export async function getStoreDirectory(
+  context: TenantContext,
+  query: LeaderboardQuery,
+  requestedPage: number,
+  deps: AnalyticsServiceDeps = defaultAnalyticsDeps,
+) {
+  assertPermission(context, "reports:read");
+  const { range, current, prior, metadata } = await loadWindow(context.companyId, query, deps);
+  const fleet = buildStoreRows(current, prior, metadata, undefined, query.sort);
+  const needle = query.search?.trim().toLowerCase();
+  const rows = needle
+    ? fleet.filter(
+        (row) =>
+          row.storeName.toLowerCase().includes(needle) || row.city?.toLowerCase().includes(needle),
+      )
+    : fleet;
+  const regions = new Map<string, { scans: number; count: number }>();
+  let activeCodes = 0;
+  for (const row of fleet) {
+    activeCodes += row.activeQrCount ?? 0;
+    if (!row.city) continue;
+    const region = regions.get(row.city) ?? { scans: 0, count: 0 };
+    region.scans += row.humanScans;
+    region.count += 1;
+    regions.set(row.city, region);
+  }
+  const leading = [...regions.entries()].sort((a, b) => b[1].scans - a[1].scans)[0];
+  const pageCount = Math.max(1, Math.ceil(rows.length / query.limit));
+  const page = Math.max(1, Math.min(pageCount, requestedPage));
+  const start = (page - 1) * query.limit;
+  return {
+    items: rows.slice(start, start + query.limit),
+    total: rows.length,
+    active: metadata.stores.filter((store) => store.isActive).length,
+    inactive: metadata.stores.filter((store) => !store.isActive).length,
+    maximum: rows.reduce((max, row) => Math.max(max, row.humanScans), 0),
+    leading,
+    activeCodes,
+    period: periodFor(range),
+    page,
+    pageCount,
+    start,
   };
 }
 
@@ -329,6 +400,22 @@ export async function getStoreDetail(
   const ranked = buildStoreRows(allStores, allStores, metadata, undefined, "most");
   const rankIndex = ranked.findIndex((row) => row.storeId === storeId);
   const hasScans = totalsFromSummary(current).humanScans > 0;
+  const channelByQr = new Map(metadata.qrCodes.map((qr) => [qr.id, qr.channel]));
+  const scansByChannel = new Map<string, Map<string, DailyPoint>>();
+  for (const point of current.byQrDay ?? []) {
+    const qrChannel = channelByQr.get(point.qrCodeId);
+    if (!qrChannel) continue;
+    const dates = scansByChannel.get(qrChannel) ?? new Map<string, DailyPoint>();
+    const date = dates.get(point.date) ?? { date: point.date, ...emptyTotals() };
+    addInto(date, point);
+    dates.set(point.date, date);
+    scansByChannel.set(qrChannel, dates);
+  }
+
+  const channels = channelSplit(current, metadata, channel);
+  const priorByChannel = new Map(
+    channelSplit(prior, metadata, channel).map((slice) => [slice.channel, slice.humanScans]),
+  );
 
   return {
     store,
@@ -336,8 +423,13 @@ export async function getStoreDetail(
     totals: totalsFromSummary(current),
     comparison: changeSummary(totalsFromSummary(current), totalsFromSummary(prior)),
     rank: hasScans && rankIndex >= 0 ? rankIndex + 1 : null,
-    dailySeries: dailySeries(current, range),
-    channels: channelSplit(current, metadata, channel),
+    dailySeries: dailySeries(current.byDate, range),
+    channels,
+    channelTrends: channels.map((slice) => ({
+      channel: slice.channel,
+      scans: dailySeries([...(scansByChannel.get(slice.channel)?.values() ?? [])], range),
+      changePct: changePct(slice.humanScans, priorByChannel.get(slice.channel) ?? 0),
+    })),
     byHour: current.byHour,
     deviceSplit: deviceSplit(current),
   };
@@ -345,8 +437,8 @@ export async function getStoreDetail(
 
 export async function getChannelDetail(
   context: TenantContext,
-  channel: Channel,
-  query: AnalyticsQuery,
+  channel: string,
+  query: AnalyticsQuery & { allStores?: boolean },
   deps: AnalyticsServiceDeps = defaultAnalyticsDeps,
 ): Promise<ChannelResult> {
   assertPermission(context, "reports:read");
@@ -357,12 +449,17 @@ export async function getChannelDetail(
     deps.analytics.summarize({ companyId: context.companyId, range: previous, channel }),
     deps.analytics.metadata(context.companyId),
   ]);
+  const channelMeta = metadata.channels.find((item) => item.key === channel);
+  if (!channelMeta) throw new AnalyticsServiceError("NOT_FOUND", "Channel not found", 404);
+  const presentation = channelPresentation(channelMeta.key, channelMeta.name);
   const rows = buildStoreRows(current, prior, metadata, undefined, "most");
   const withScans = rows.filter((row) => row.humanScans > 0);
   const low = withScans.at(-1);
 
   return {
     channel,
+    channelName: presentation.label,
+    channelAccent: presentation.accent,
     period: periodFor(range),
     totals: totalsFromSummary(current),
     comparison: changeSummary(totalsFromSummary(current), totalsFromSummary(prior)),
@@ -370,8 +467,8 @@ export async function getChannelDetail(
     lowestStore: low
       ? { storeId: low.storeId, storeName: low.storeName, humanScans: low.humanScans }
       : null,
-    dailySeries: dailySeries(current, range),
-    stores: rows.slice(0, 50),
+    dailySeries: dailySeries(current.byDate, range),
+    stores: query.allStores ? rows : rows.slice(0, 50),
   };
 }
 
@@ -403,7 +500,7 @@ export async function compareStores(
   ]);
   const channelByQr = new Map(metadata.qrCodes.map((qr) => [qr.id, qr.channel]));
   const byChannel = (summary: AnalyticsSummary) => {
-    const result = new Map<Channel, Totals>();
+    const result = new Map<string, Totals>();
     for (const slice of summary.byQrCode) {
       const channel = channelByQr.get(slice.qrCodeId);
       if (!channel) continue;
@@ -415,7 +512,7 @@ export async function compareStores(
   };
   const leftByChannel = byChannel(left);
   const rightByChannel = byChannel(right);
-  const channels = channel ? [channel] : ALL_CHANNELS;
+  const channels = channel ? [channel] : metadata.channels.map((item) => item.key);
 
   return {
     period: periodFor(range),
@@ -448,18 +545,44 @@ export async function listStoreOptions(
     .map((store) => ({ id: store.id, name: store.name }));
 }
 
+export async function listChannelOptions(
+  context: TenantContext,
+  deps: AnalyticsServiceDeps = defaultAnalyticsDeps,
+): Promise<ChannelOption[]> {
+  assertPermission(context, "reports:read");
+  const metadata = await deps.analytics.metadata(context.companyId);
+  return metadata.channels.map((channel) => {
+    const presentation = channelPresentation(channel.key, channel.name);
+    return {
+      key: channel.key,
+      label: presentation.label,
+      accent: channel.accent,
+    };
+  });
+}
+
 export async function exportAnalytics(
   context: TenantContext,
   query: ExportQuery,
   deps: AnalyticsServiceDeps = defaultAnalyticsDeps,
 ): Promise<ExportResult> {
   assertPermission(context, "reports:export");
-  const { range, current, prior, metadata } = await loadWindow(context.companyId, query, deps);
+  const {
+    range,
+    current,
+    prior,
+    metadata,
+    channel: filter,
+  } = await loadWindow(context.companyId, query, deps);
   const rows = buildStoreRows(current, prior, metadata, query.search, query.sort);
+  const previousByStore = storeTotals(prior, metadata);
   const csvRows: Array<Record<string, CsvValue>> = [];
 
   for (const row of rows) {
     for (const channel of row.channelMix) {
+      if (filter && channel.channel !== filter) continue;
+      const previousScans =
+        previousByStore.get(row.storeId)?.channelMix.get(channel.channel)?.humanScans ?? 0;
       csvRows.push({
         from: range.from,
         to: range.to,
@@ -467,8 +590,8 @@ export async function exportAnalytics(
         channel: channel.channel,
         rawHits: channel.rawHits,
         humanScans: channel.humanScans,
-        previousHumanScans: row.previous.humanScans,
-        changePct: row.changePct,
+        previousHumanScans: previousScans,
+        changePct: changePct(channel.humanScans, previousScans),
       });
     }
   }

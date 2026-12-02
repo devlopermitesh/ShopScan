@@ -1,6 +1,7 @@
 /** Explicit permission matrix. Clerk remains the identity/role source; this map is the local policy. */
 export const PERMISSIONS = [
   "stores:write",
+  "channels:manage",
   "links:read",
   "links:write",
   "reports:read",
@@ -16,7 +17,6 @@ const ALL: readonly Permission[] = PERMISSIONS;
 const ROLE_PERMISSIONS: Record<string, readonly Permission[]> = {
   // Owner: full control, including billing and team.
   "org:admin": ALL,
-  // Manager: analytics and operational QR management, no billing.
   "org:member": ["stores:write", "links:read", "links:write", "reports:read"],
   // Read-only observer.
   "org:viewer": ["reports:read", "links:read"],

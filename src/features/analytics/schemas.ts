@@ -9,14 +9,18 @@ const normalizeChannel = (value: unknown) =>
 const normalizeLower = (value: unknown) =>
   typeof value === "string" ? value.trim().toLowerCase() : value;
 
-export const channelTokenSchema = z.preprocess(
-  normalizeChannel,
-  z.enum(["all", "instagram", "facebook", "google_review", "website"]).default("all"),
-);
+const channelKeySchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(40)
+  .regex(/^[a-z][a-z0-9_]*$/, "Use lowercase letters, numbers and underscores");
+
+export const channelTokenSchema = z.preprocess(normalizeChannel, channelKeySchema.default("all"));
 
 export const singleChannelTokenSchema = z.preprocess(
   normalizeChannel,
-  z.enum(["instagram", "facebook", "google_review", "website"]),
+  channelKeySchema.refine((value) => value !== "all", "Select a channel"),
 );
 
 const dateRangePresetSchema = z.preprocess(

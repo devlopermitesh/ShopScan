@@ -1,5 +1,5 @@
 import { prismaCompanyRepository } from "./repository";
-import type { Company, CompanyRepository } from "./types";
+import type { CompanyRepository, CompanyWithSubscription } from "./types";
 
 export interface CompanyServiceDeps {
   companies: CompanyRepository;
@@ -16,7 +16,10 @@ export const defaultCompanyDeps: CompanyServiceDeps = {
 export async function ensureCompanyForOrg(
   input: { orgId: string; suggestedName?: string | null },
   deps: CompanyServiceDeps = defaultCompanyDeps,
-): Promise<Company> {
+): Promise<CompanyWithSubscription> {
+  const existing = await deps.companies.findByClerkOrgId(input.orgId);
+  if (existing) return existing;
+
   const name = input.suggestedName?.trim() || `Organization ${input.orgId}`;
 
   return deps.companies.upsert({

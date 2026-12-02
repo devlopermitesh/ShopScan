@@ -4,19 +4,14 @@ import { QrMark } from "@/components/layout/qr-mark";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { HomeLeaderboard } from "@/components/marketing/home-leaderboard";
+import { formatDemoScans, getDemoOutlets } from "@/components/marketing/home-demo-data";
 import "./home.css";
 
 const metrics = [
   ["Total scans", "12,386", "↑+18.4%"],
-  ["Active outlets", "24", "/ 24 online"],
+  ["Active outlets", "24", "/ 24 reporting"],
   ["Top channel", "Instagram", "(42%)"],
   ["Redirection time", "312ms", "99.99% edge"],
-];
-
-const topOutlets = [
-  ["Ghansoli Palm Beach", "Instagram (412)", "1,284", "+18.4%"],
-  ["Ghatkopar R-City", "Google Reviews (356)", "962", "+9.1%"],
-  ["Powai Galleria", "Website Catalog (298)", "871", "+12.0%"],
 ];
 
 const channels = [
@@ -112,7 +107,7 @@ function SectionHeading({
 
 function ScanChart() {
   return (
-    <div className={`home-panel home-chart`}>
+    <div className="home-panel home-chart">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 className="font-semibold">Hourly Scan Telemetry</h3>
@@ -128,7 +123,7 @@ function ScanChart() {
         viewBox="0 0 530 184"
         preserveAspectRatio="none"
         role="img"
-        aria-label="Sample scan activity rises throughout the day, peaks around 7 PM, then declines."
+        aria-label="Example scan activity rises throughout the day, peaks around 7 PM, then declines."
       >
         <defs>
           <linearGradient id="home-scan-fill" x1="0" x2="0" y1="0" y2="1">
@@ -138,10 +133,13 @@ function ScanChart() {
         </defs>
         <path d="M0 44H530M0 88H530M0 132H530" stroke="var(--color-line)" strokeDasharray="4 4" />
         <path
+          className="home-chart-fill"
           d="M0 154C45 144 77 130 107 114S176 87 211 93S278 88 318 55S386 15 424 22S492 38 530 50V184H0Z"
           fill="url(#home-scan-fill)"
         />
         <path
+          className="home-chart-line"
+          pathLength="1"
           d="M0 154C45 144 77 130 107 114S176 87 211 93S278 88 318 55S386 15 424 22S492 38 530 50"
           fill="none"
           stroke="var(--color-primary)"
@@ -149,6 +147,7 @@ function ScanChart() {
           strokeLinecap="round"
         />
         <circle
+          className="home-chart-point"
           cx="318"
           cy="55"
           r="4"
@@ -157,6 +156,7 @@ function ScanChart() {
           strokeWidth="3"
         />
         <circle
+          className="home-chart-point"
           cx="424"
           cy="22"
           r="5"
@@ -186,10 +186,10 @@ function DashboardPreview() {
             <i className="home-dot bg-[#c4c3c8]" />
             <i className="home-dot bg-[#53d773]" />
           </span>
-          Network Overview · 24 Retail Outlets
+          Network Dashboard · 24 Retail Outlets
         </span>
         <div className="flex flex-wrap gap-1">
-          <Badge className="bg-positive/10 text-positive">Sample data</Badge>
+          <Badge className="bg-positive/10 text-positive">Example network</Badge>
           <Badge className="home-chip">Today (IST)</Badge>
         </div>
       </div>
@@ -219,33 +219,35 @@ function DashboardPreview() {
             <span className={`text-xs home-accent`}>Ranked by volume</span>
           </div>
           <ol className="space-y-1">
-            {topOutlets.map(([name, channel, scans, growth], index) => (
-              <li
-                key={name}
-                className={`flex items-center gap-2 rounded-lg p-2 ${index === 0 ? "home-surface" : ""}`}
-              >
-                <span
-                  className={`grid size-5 shrink-0 place-items-center rounded-full text-xs font-semibold ${index === 0 ? "bg-primary text-[#1a1c1c]" : "home-chip"}`}
+            {getDemoOutlets("Today")
+              .slice(0, 3)
+              .map(({ name, channel, channelScans, scans, growth }, index) => (
+                <li
+                  key={name}
+                  className={`flex items-center gap-2 rounded-lg p-2 ${index === 0 ? "home-surface" : ""}`}
                 >
-                  {index + 1}
-                </span>
-                <span className="flex-1 text-sm font-medium">
-                  {name}
-                  <small className="mt-1 block text-xs font-normal text-muted">
-                    Top: {channel}
-                  </small>
-                </span>
-                <span className="text-right font-semibold tabular-nums">
-                  {scans}
-                  <small className="mt-1 block text-xs text-positive">{growth}</small>
-                </span>
-              </li>
-            ))}
+                  <span
+                    className={`grid size-5 shrink-0 place-items-center rounded-full text-xs font-semibold ${index === 0 ? "bg-primary text-[#1a1c1c]" : "home-chip"}`}
+                  >
+                    {index + 1}
+                  </span>
+                  <span className="flex-1 text-sm font-medium">
+                    {name}
+                    <small className="mt-1 block text-xs font-normal text-muted">
+                      {channel} ({channelScans})
+                    </small>
+                  </span>
+                  <span className="text-right font-semibold tabular-nums">
+                    {formatDemoScans(scans)}
+                    <small className="mt-1 block text-xs text-positive">{growth}</small>
+                  </span>
+                </li>
+              ))}
           </ol>
           <div className="mt-2 flex items-center justify-between gap-2 border-t border-line pt-2">
-            <span className="text-xs text-muted">21 other outlets in this sample</span>
+            <span className="text-xs text-muted">Showing 3 leading outlets</span>
             <Link href="#leaderboard" className={`text-sm font-medium hover:underline home-accent`}>
-              Full table ›
+              Full table
             </Link>
           </div>
         </div>
@@ -256,7 +258,7 @@ function DashboardPreview() {
 
 export default function HomePage() {
   return (
-    <div className="home-page">
+    <div className="marketing-page home-page">
       <section className="home-hero">
         <Badge className={`home-chip border border-line uppercase`}>
           <span className="home-dot bg-primary" />
@@ -271,7 +273,7 @@ export default function HomePage() {
         </p>
         <div className="home-actions">
           <Link href="/sign-up" className="home-primary">
-            Get started <span aria-hidden="true">→</span>
+            Get started
           </Link>
           <Link href="#demo" className="home-secondary">
             <span aria-hidden="true" className="home-accent">
@@ -294,13 +296,13 @@ export default function HomePage() {
       </section>
       <DashboardPreview />
 
-      <section className="home-proof" aria-label="Illustrative network metrics">
+      <section className="home-proof marketing-reveal" aria-label="Illustrative network metrics">
         <div className="home-wrap">
           {[
-            ["24 Outlets", "Outlets in demo network"],
-            ["12,386", "Sample in-store scans"],
-            ["99.99%", "Sample redirection uptime"],
-            ["<350ms", "Sample edge routing latency"],
+            ["24 Outlets", "Outlets in the example network"],
+            ["12,386", "Example in-store scans"],
+            ["99.99%", "Example redirection uptime"],
+            ["<350ms", "Example edge routing latency"],
           ].map(([value, label]) => (
             <div key={label}>
               <strong>{value}</strong>
@@ -311,7 +313,7 @@ export default function HomePage() {
       </section>
 
       <div className="home-wrap">
-        <section className="home-channels">
+        <section className="home-channels marketing-reveal">
           <SectionHeading
             kicker="Countertop QR codes"
             title="One acrylic standee. 4 calibrated channels."
@@ -340,7 +342,7 @@ export default function HomePage() {
                     }}
                   >
                     <QrMark className="size-8" />
-                    <span>DEMO / GHANSOLI-{channel.code}</span>
+                    <span>STORE MUMBAI / {channel.code}</span>
                   </div>
                 </div>
                 <h3 className="mt-4 font-semibold">{channel.title}</h3>
@@ -348,7 +350,7 @@ export default function HomePage() {
                   {channel.description}
                 </p>
                 <div className="mt-4 flex flex-wrap justify-between gap-1 border-t border-line pt-2 text-xs text-muted">
-                  <span>Sample {channel.metric.toLowerCase()}</span>
+                  <span>Example {channel.metric.toLowerCase()}</span>
                   <strong className="text-ink">{channel.value}</strong>
                 </div>
               </Card>
@@ -356,7 +358,7 @@ export default function HomePage() {
           </div>
         </section>
 
-        <section className="home-analytics" aria-label="Sample branch analytics">
+        <section className="home-analytics marketing-reveal" aria-label="Example branch analytics">
           <HomeLeaderboard />
           <div className="grid gap-4">
             <Card className="py-6">
@@ -397,7 +399,7 @@ export default function HomePage() {
           </div>
         </section>
 
-        <section className="home-steps">
+        <section className="home-steps marketing-reveal">
           <SectionHeading kicker="Effortless onboarding" title="How StoreScan Works in 3 Steps">
             Set up a store, place a QR code, and start tracking scans.
           </SectionHeading>
@@ -427,7 +429,7 @@ export default function HomePage() {
           </ol>
         </section>
 
-        <Card className="home-standees">
+        <Card className="home-standees marketing-reveal">
           <div>
             <p className={`home-kicker home-accent`}>Countertop aesthetics</p>
             <h2 className="mt-2 text-2xl font-semibold tracking-tight">
@@ -452,14 +454,14 @@ export default function HomePage() {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <Image
-              src="/assets/home-retail-counter.jpg"
+              src="/assets/storescanboard1.png"
               width={284}
               height={190}
               alt="QR standee beside the card readers on a boutique checkout counter"
               className="home-photo"
             />
             <Image
-              src="/assets/home-cafe-counter.jpg"
+              src="/assets/storescanboard2.png"
               width={284}
               height={190}
               alt="Black QR standee on a café table"
@@ -468,7 +470,7 @@ export default function HomePage() {
           </div>
         </Card>
 
-        <section className="home-cta">
+        <section className="home-cta marketing-reveal">
           <Badge className="bg-primary/15 uppercase">
             <span aria-hidden="true" className="home-accent">
               ▦
@@ -481,7 +483,7 @@ export default function HomePage() {
           </p>
           <div className="home-actions">
             <Link href="/sign-up" className="home-primary">
-              Get started <span aria-hidden="true">→</span>
+              Get started
             </Link>
             <Link href="/contact" className="home-secondary">
               Request a demo

@@ -1,13 +1,3 @@
-export const ANALYTICS_CHANNEL_TOKENS = [
-  "all",
-  "instagram",
-  "facebook",
-  "google_review",
-  "website",
-] as const;
-
-export type AnalyticsChannelToken = (typeof ANALYTICS_CHANNEL_TOKENS)[number];
-
 /** Presentational URL helper: no Prisma or server-only imports. */
 export interface AnalyticsUrlState {
   range?: string;
@@ -17,6 +7,7 @@ export interface AnalyticsUrlState {
   search?: string;
   sort?: string;
   cursor?: string;
+  page?: number;
   left?: string;
   right?: string;
 }
@@ -40,6 +31,7 @@ export function analyticsHref(
   }
   if (merged.search) params.set("search", merged.search);
   if (merged.sort && merged.sort !== "most") params.set("sort", merged.sort);
+  if (merged.page && merged.page > 1) params.set("page", String(merged.page));
   if (merged.cursor) params.set("cursor", merged.cursor);
   if (merged.left) params.set("left", merged.left);
   if (merged.right) params.set("right", merged.right);

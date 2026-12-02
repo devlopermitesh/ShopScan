@@ -1,8 +1,10 @@
-import { CHANNEL_META } from "@/features/qr/channel-meta";
+import { channelPresentation } from "@/features/channels/presentation";
 import type { ChannelSlice } from "@/features/analytics/types";
 
 export function ChannelSplit({ slices }: { slices: ChannelSlice[] }) {
   const max = Math.max(1, ...slices.map((slice) => slice.humanScans));
+  const label = (slice: ChannelSlice) => slice.name ?? channelPresentation(slice.channel).label;
+  const accent = (slice: ChannelSlice) => slice.accent ?? channelPresentation(slice.channel).accent;
 
   return (
     <section className="card p-5">
@@ -12,7 +14,7 @@ export function ChannelSplit({ slices }: { slices: ChannelSlice[] }) {
         {slices.map((slice) => (
           <li key={slice.channel}>
             <div className="flex justify-between text-sm">
-              <span>{CHANNEL_META[slice.channel].label}</span>
+              <span>{label(slice)}</span>
               <span className="tabular-nums">
                 {slice.humanScans.toLocaleString("en-IN")}
                 <span className="ml-2 text-muted">raw {slice.rawHits.toLocaleString("en-IN")}</span>
@@ -23,7 +25,7 @@ export function ChannelSplit({ slices }: { slices: ChannelSlice[] }) {
                 className="h-2 rounded-full"
                 style={{
                   width: `${(slice.humanScans / max) * 100}%`,
-                  backgroundColor: CHANNEL_META[slice.channel].accent,
+                  backgroundColor: accent(slice),
                 }}
               />
             </div>

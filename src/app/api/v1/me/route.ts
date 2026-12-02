@@ -1,6 +1,9 @@
+import { connection } from "next/server";
+import { getEntitlements } from "@/features/billing/access";
 import { authorize } from "@/lib/auth/context";
 
 export async function GET() {
+  await connection();
   const auth = await authorize(null);
   if (!auth.ok) return auth.response;
 
@@ -13,7 +16,6 @@ export async function GET() {
       timezone: company.timezone,
     },
     permissions,
-    // Billing entitlements are implemented in Phase 5; no limits are invented here.
-    entitlements: { status: "NOT_IMPLEMENTED" },
+    entitlements: getEntitlements(company),
   });
 }

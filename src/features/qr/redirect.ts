@@ -64,7 +64,7 @@ export async function handlePublicRedirect(
     companyId: decision.qr.companyId,
     storeId: decision.qr.storeId,
     qrCodeId: decision.qr.id,
-    channel: decision.qr.channel,
+    channelId: decision.qr.channelId,
     scannedAt: deps.now?.() ?? new Date(),
     ...classifyRequest(headers),
     ingestionKey: randomUUID(),

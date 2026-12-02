@@ -1,85 +1,90 @@
+import Link from "next/link";
 import { connection } from "next/server";
 import { LinksManager } from "@/components/qr/links-manager";
-import { listQrCodes } from "@/features/qr/service";
-import type { QrCodeView } from "@/features/qr/types";
-import { authorize } from "@/lib/auth/context";
+import { StoreEditor } from "@/components/analytics/store-editor";
+import {
+  numberLabel,
+  WorkspaceHeading,
+  WorkspaceNotice,
+} from "@/components/analytics/workspace-ui";
+import { WorkspaceIcon } from "@/components/layout/workspace-icon";
+import { leaderboardQuerySchema } from "@/features/analytics/schemas";
+import { getStoreDirectory } from "@/features/analytics/service";
+import { listWorkspaceQrCodes } from "@/features/qr/service";
+import { authorizeWorkspacePage } from "@/lib/auth/workspace-page";
+import { flattenSearchParams } from "@/lib/search-params";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export default async function LinksPage({ searchParams }: { searchParams: SearchParams }) {
-  // Authorization, request IDs and links are request-specific; never prerender.
   await connection();
+  const auth = await authorizeWorkspacePage("links:read");
+  if (!auth.ok)
+    return <WorkspaceNotice error>QR codes are unavailable for this account.</WorkspaceNotice>;
 
-  const auth = await authorize("links:read");
-  if (!auth.ok) {
-    return (
-      <section className="space-y-5">
-        <header>
-          <h1 className="text-2xl font-semibold">Links &amp; QR</h1>
-          <p className="mt-1 text-sm text-muted">Four immutable QR links per store.</p>
-        </header>
-        <div className="card p-6">
-          <p className="text-sm text-muted">
-            DEMO — connect Clerk and Neon to load tenant-scoped links.
-          </p>
-        </div>
-      </section>
-    );
-  }
-
-  const raw = await searchParams;
-  const searchValue = raw.search;
-  const search = (Array.isArray(searchValue) ? searchValue[0] : searchValue)?.trim();
-
-  let items: QrCodeView[] = [];
-  let failed = false;
-  try {
-    items = await listQrCodes(auth.context, { search, limit: 200 });
-  } catch {
-    failed = true;
-  }
+  const filters = flattenSearchParams(await searchParams);
+  const items = await listWorkspaceQrCodes(auth.context).catch(() => null);
+  const canReadReports = auth.context.permissions.includes("reports:read");
+  const canAddStores = auth.context.permissions.includes("stores:write");
+  const rows =
+    canReadReports && items?.length
+      ? await getStoreDirectory(
+          auth.context,
+          { ...leaderboardQuerySchema.parse({}), limit: items.length },
+          1,
+        )
+          .then((data) => data.items)
+          .catch(() => [])
+      : [];
+  const active = items?.filter((item) => item.storeActive && item.status === "ACTIVE").length ?? 0;
+  const selectedStore = items?.find((item) => item.storeId === filters.store)?.storeId;
 
   return (
-    <section className="space-y-5">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">Links &amp; QR</h1>
-          <p className="mt-1 text-sm text-muted">
-            The short URL never changes. Edit the destination without reprinting.
-          </p>
-        </div>
-        {auth.context.permissions.includes("stores:write") && (
-          <p className="rounded-full bg-orange-50 px-3 py-2 text-xs text-orange-800">
-            Add store creates 4 DEMO destinations
-          </p>
-        )}
-      </header>
-
-      <form method="get" className="card flex flex-wrap items-end gap-3 p-4">
-        <label className="flex min-w-52 flex-1 flex-col gap-1 text-sm">
-          Search stores
-          <input
-            name="search"
-            defaultValue={search ?? ""}
-            placeholder="Search stores"
-            className="min-h-11 rounded-control border border-line bg-card px-3"
-          />
-        </label>
-        <button type="submit" className="btn-primary">
-          Apply
-        </button>
-      </form>
-
-      {failed ? (
-        <div className="card p-6 text-sm text-muted" role="alert">
-          Links could not be loaded. Please retry.
-        </div>
-      ) : (
+    <section className="workspace-stack">
+      <WorkspaceHeading
+        title="Links & QR codes"
+        badge={
+          items && (
+            <>
+              <span className="workspace-pill">{numberLabel(items.length)} QR codes</span>
+              <span className="workspace-pill workspace-pill-positive">
+                <span className="workspace-dot" />
+                Active routing ({numberLabel(active)}/{numberLabel(items.length)})
+              </span>
+            </>
+          )
+        }
+        description="Manage in-store QR destinations, short links, and printable assets."
+        actions={
+          <>
+            {items?.length ? (
+              <Link
+                prefetch={false}
+                download
+                className="workspace-button workspace-button-secondary"
+                href="/api/v1/qr-codes/download"
+              >
+                <WorkspaceIcon name="download" />
+                Download all SVGs
+              </Link>
+            ) : null}
+            {canAddStores && <StoreEditor />}
+          </>
+        }
+      />
+      {items ? (
         <LinksManager
+          key={selectedStore ?? "fleet"}
           items={items}
+          analytics={rows}
           canManageLinks={auth.context.permissions.includes("links:write")}
-          canAddStores={auth.context.permissions.includes("stores:write")}
+          selectedStore={selectedStore}
+          initialSearch={filters.search}
         />
+      ) : (
+        <WorkspaceNotice error>
+          QR links could not be loaded. Refresh the page to try again.
+        </WorkspaceNotice>
       )}
     </section>
   );

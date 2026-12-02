@@ -1,100 +1,143 @@
+import Image from "next/image";
 import Link from "next/link";
 import { ContactForm } from "@/components/marketing/contact-form";
-import { PageIntro } from "@/components/marketing/page-intro";
+
+export const metadata = {
+  title: "Contact — StoreScan",
+  description:
+    "Talk to StoreScan about QR standees, store scan analytics, or a multi-store rollout.",
+};
+
+function configuredEmail(value: string | undefined) {
+  const email = value?.trim();
+  return email && /^[^\s@<>?#]+@[^\s@<>?#]+\.[^\s@<>?#]+$/.test(email) ? email : null;
+}
 
 export default function ContactPage() {
-  const supportEmail = process.env.SUPPORT_EMAIL?.trim() || null;
-  const privacyEmail = process.env.PRIVACY_CONTACT_EMAIL?.trim() || null;
+  const supportEmail = configuredEmail(process.env.SUPPORT_EMAIL);
+  const privacyEmail = configuredEmail(process.env.PRIVACY_CONTACT_EMAIL);
 
   return (
-    <div className="space-y-16 py-4">
-      <PageIntro
-        eyebrow="Get in touch"
-        title="Contact details must be configured before launch"
-        description="No support address, grievance contact, legal entity or response time is invented for this build. Values come only from local environment configuration."
-      />
-
-      <section className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]" aria-label="Contact options">
-        <div className="space-y-4">
-          <article className="card p-6">
-            <p className="public-kicker">Email channels</p>
-            <h2 className="mt-2 text-xl font-semibold">Support</h2>
-            <p className="mt-3 break-words text-sm text-muted">
-              {supportEmail ?? "[NOT CONFIGURED]"}
-            </p>
-            {supportEmail ? (
-              <a
-                href={`mailto:${supportEmail}`}
-                className="mt-4 inline-block text-sm text-primary underline"
-              >
-                Send an email
-              </a>
-            ) : (
-              <p className="mt-4 text-xs leading-5 text-muted">
-                Set <code>SUPPORT_EMAIL</code> in the deployment environment.
-              </p>
-            )}
-          </article>
-
-          <article className="card p-6">
-            <p className="public-kicker">Privacy and grievances</p>
-            <h2 className="mt-2 text-xl font-semibold">Privacy contact</h2>
-            <p className="mt-3 break-words text-sm text-muted">
-              {privacyEmail ?? "[NOT CONFIGURED]"}
-            </p>
-            {privacyEmail ? (
-              <a
-                href={`mailto:${privacyEmail}`}
-                className="mt-4 inline-block text-sm text-primary underline"
-              >
-                Send an email
-              </a>
-            ) : (
-              <p className="mt-4 text-xs leading-5 text-muted">
-                Set <code>PRIVACY_CONTACT_EMAIL</code> in the deployment environment.
-              </p>
-            )}
-          </article>
-
-          <article className="card p-6">
-            <p className="public-kicker">Before publishing</p>
-            <h2 className="mt-2 text-xl font-semibold">Details still required</h2>
-            <ul className="mt-4 space-y-2 text-sm leading-6 text-muted">
-              <li>• Confirm the legal business name and registered address.</li>
-              <li>• Provide monitored support and privacy contact addresses.</li>
-              <li>• Decide response timelines and jurisdiction with the appropriate reviewers.</li>
-            </ul>
-          </article>
-        </div>
-
-        <article className="card p-6">
-          <p className="public-kicker">Send us a message</p>
-          <h2 className="mt-2 text-xl font-semibold">Tell us what you need to verify</h2>
-          <p className="mt-2 text-sm leading-6 text-muted">
-            The form opens your email app with a prefilled message. It does not post to a server.
+    <div className="marketing-page marketing-wrap contact-page">
+      <section className="marketing-hero">
+        <div>
+          <p className="marketing-pill">Get in touch · We’re here to help</p>
+          <h1>Speak with our retail telemetry team</h1>
+          <p className="marketing-description">
+            Whether you operate a handful of boutiques or a regional chain, talk to us about QR
+            standees, scan reporting, and rollout across your stores.
           </p>
-          <div className="mt-6">
-            <ContactForm supportEmail={supportEmail} />
+        </div>
+        <div className="marketing-panel contact-region">
+          <span className="marketing-icon" aria-hidden="true">
+            ◎
+          </span>
+          <div>
+            <strong>Mumbai Metropolitan Region</strong>
+            <small>Retail deployment enquiries</small>
           </div>
-        </article>
+        </div>
       </section>
 
-      <section className="card flex flex-col gap-5 p-8 md:flex-row md:items-center md:justify-between">
+      <section className="marketing-split contact-grid" aria-label="Contact StoreScan">
+        <div className="contact-details marketing-reveal">
+          <h2>Contact details</h2>
+          <p className="marketing-description">
+            Reach the team about getting started, setting up your QR links, or reviewing scan data.
+          </p>
+          <ul className="contact-list">
+            <li>
+              <span className="marketing-icon" aria-hidden="true">
+                ✉
+              </span>
+              <div>
+                <h3>Email channels</h3>
+                {supportEmail ? (
+                  <a href={`mailto:${supportEmail}`}>{supportEmail}</a>
+                ) : (
+                  <span>Support email is currently unavailable.</span>
+                )}
+                {privacyEmail ? (
+                  <a href={`mailto:${privacyEmail}`}>{privacyEmail}</a>
+                ) : (
+                  <Link href="/privacy">Privacy policy draft</Link>
+                )}
+              </div>
+            </li>
+            <li>
+              <span className="marketing-icon" aria-hidden="true">
+                ▦
+              </span>
+              <div>
+                <h3>Retail onboarding</h3>
+                <p>Discuss printed standees and QR destinations for your team.</p>
+              </div>
+            </li>
+            <li>
+              <span className="marketing-icon" aria-hidden="true">
+                ◎
+              </span>
+              <div>
+                <h3>Regional focus</h3>
+                <p>Powai, Mumbai, Maharashtra</p>
+              </div>
+            </li>
+            <li>
+              <span className="marketing-icon" aria-hidden="true">
+                ◷
+              </span>
+              <div>
+                <h3>Walkthroughs</h3>
+                <p>Share your fleet size and which channels you want to measure.</p>
+              </div>
+            </li>
+          </ul>
+          <div className="marketing-panel contact-note">
+            <strong>Planning a multi-store rollout?</strong>
+            <p>Include your store count, printed formats, and any links you want to keep using.</p>
+          </div>
+
+          <figure className="contact-map">
+            <figcaption>
+              <strong>Powai, Mumbai</strong>
+              <small>Regional map</small>
+            </figcaption>
+            <a
+              href="https://www.google.com/maps/search/?api=1&query=Powai%2C%20Mumbai"
+              aria-label="View Powai, Mumbai on Google Maps"
+            >
+              <Image
+                src="/assets/contact-powai-map.webp"
+                alt="Map of Powai and the surrounding Mumbai area"
+                width={426}
+                height={137}
+                sizes="(min-width: 864px) 35vw, 100vw"
+              />
+              <span>View on Google Maps</span>
+            </a>
+          </figure>
+        </div>
+
+        <div id="send-message" className="marketing-card contact-message marketing-reveal">
+          <h2>Send us a message</h2>
+          <p className="marketing-description">
+            Tell us about your retail fleet and what you’d like to see in a walkthrough.
+          </p>
+          <ContactForm supportEmail={supportEmail} />
+        </div>
+      </section>
+
+      <section className="marketing-panel contact-answers marketing-reveal">
         <div>
-          <p className="public-kicker">Fast-track answers</p>
-          <h2 className="mt-2 text-xl font-semibold">Check the published status pages first</h2>
-          <p className="mt-2 max-w-xl text-sm leading-6 text-muted">
-            Pricing is not published and legal pages are draft templates until reviewed.
+          <p className="marketing-kicker">Fast-track answers</p>
+          <h2>Have a quick question?</h2>
+          <p className="marketing-description">
+            Find answers about pricing, printed standees, and editable QR links.
           </p>
         </div>
-        <div className="flex flex-wrap gap-3">
-          <Link href="/pricing" className="btn-secondary inline-flex items-center">
-            Pricing status
-          </Link>
-          <Link href="/privacy" className="btn-secondary inline-flex items-center">
-            Privacy draft
-          </Link>
-        </div>
+        <Link href="/pricing#faq" className="marketing-button marketing-button-secondary">
+          View frequently asked questions
+        </Link>
       </section>
     </div>
   );

@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Permission } from "@/features/auth/permissions";
 import type { Company } from "@/features/companies/types";
-import { createDefaultQrRows } from "@/features/qr/defaults";
-import type { QRCode } from "@/generated/prisma/client";
 import type { TenantContext } from "@/lib/auth/context";
 import type { CreateStoreInput, ListStoresQuery } from "./schemas";
 import { createStore, getStore, listStores, StoreServiceError, updateStore } from "./service";
@@ -68,18 +66,7 @@ function fakeRepository(initial: Store[] = []) {
       store.city = params.city ?? null;
       stores.set(`${store.companyId}:${store.id}`, store);
 
-      const qrCodes: QRCode[] = createDefaultQrRows({
-        companyId: params.companyId,
-        storeId: store.id,
-      }).map((row, index) => ({
-        ...row,
-        id: `qr-${index}`,
-        status: row.status ?? "ACTIVE",
-        createdAt: new Date("2026-01-01T00:00:00Z"),
-        updatedAt: new Date("2026-01-01T00:00:00Z"),
-      }));
-
-      return { store, qrCodes };
+      return { store, qrCodes: [] };
     },
     async update(params) {
       calls.push({ method: "update", companyId: params.companyId, payload: params });
@@ -106,7 +93,7 @@ describe("store service tenant isolation", () => {
     const result = await createStore(owner(), input, deps(repository));
 
     expect(result.store.companyId).toBe("company-a");
-    expect(result.qrCodes).toHaveLength(4);
+    expect(result.qrCodes).toHaveLength(0);
     expect(calls[0]).toMatchObject({ method: "create", companyId: "company-a" });
     expect(calls[0]?.payload).toEqual({ companyId: "company-a", ...input });
   });

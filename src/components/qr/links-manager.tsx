@@ -1,413 +1,438 @@
 "use client";
 
+import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState, type FormEvent } from "react";
-import { CHANNEL_META } from "@/features/qr/channel-meta";
+import { useId, useMemo, useRef, useState, type FormEvent } from "react";
+import { WorkspaceIcon } from "@/components/layout/workspace-icon";
+import { numberLabel, TrendPill } from "@/components/analytics/workspace-ui";
+import type { StoreRow } from "@/features/analytics/types";
 import type { QrCodeView } from "@/features/qr/types";
 
-interface LinksManagerProps {
-  items: QrCodeView[];
-  canManageLinks: boolean;
-  canAddStores: boolean;
-}
-
 interface StoreGroup {
-  storeId: string;
-  storeName: string;
+  id: string;
+  name: string;
   city: string | null;
-  storeActive: boolean;
   codes: QrCodeView[];
+  stats?: StoreRow;
 }
 
-function errorMessageFrom(payload: unknown, fallback: string): string {
-  if (payload && typeof payload === "object" && "error" in payload) {
-    const error = (payload as { error?: { message?: string } }).error;
-    if (error?.message) return error.message;
-  }
-  return fallback;
-}
-
-function StatusBadge({ status }: { status: QrCodeView["status"] }) {
-  const active = status === "ACTIVE";
+function QrStatus({ qr }: { qr: QrCodeView }) {
+  const active = qr.storeActive && qr.status === "ACTIVE";
+  const status = qr.storeActive
+    ? { ACTIVE: "Active", PAUSED: "Paused", ARCHIVED: "Archived" }[qr.status]
+    : "Store inactive";
   return (
-    <span
-      className={`rounded-full px-2 py-1 text-xs font-medium ${
-        active ? "bg-green-50 text-positive" : "bg-canvas text-muted"
-      }`}
-    >
-      {active ? "Active" : status === "PAUSED" ? "Paused" : "Archived"}
-    </span>
+    <span className={`workspace-pill${active ? " workspace-pill-positive" : ""}`}>{status}</span>
   );
 }
 
-const secondaryButton =
-  "rounded-control border border-line bg-card min-h-11 px-3 text-sm font-medium hover:bg-canvas";
-
-export function LinksManager({ items, canManageLinks, canAddStores }: LinksManagerProps) {
+export function LinksManager({
+  items,
+  analytics,
+  canManageLinks,
+  selectedStore,
+  initialSearch,
+}: {
+  items: QrCodeView[];
+  analytics: StoreRow[];
+  canManageLinks: boolean;
+  selectedStore?: string;
+  initialSearch?: string;
+}) {
   const router = useRouter();
-  const editDialogRef = useRef<HTMLDialogElement>(null);
-  const addDialogRef = useRef<HTMLDialogElement>(null);
-
-  const groups = useMemo<StoreGroup[]>(() => {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const dialogTitle = useId();
+  const groups = useMemo(() => {
     const byStore = new Map<string, StoreGroup>();
+    const byRank = new Map(analytics.map((row) => [row.storeId, row]));
     for (const item of items) {
-      const existing = byStore.get(item.storeId);
-      if (existing) {
-        existing.codes.push(item);
-        continue;
-      }
-      byStore.set(item.storeId, {
-        storeId: item.storeId,
-        storeName: item.storeName,
+      const group = byStore.get(item.storeId) ?? {
+        id: item.storeId,
+        name: item.storeName,
         city: item.city,
-        storeActive: item.storeActive,
-        codes: [item],
-      });
+        codes: [],
+        stats: byRank.get(item.storeId),
+      };
+      group.codes.push(item);
+      byStore.set(group.id, group);
     }
-    return [...byStore.values()].sort((a, b) => a.storeName.localeCompare(b.storeName));
-  }, [items]);
+    return [...byStore.values()].sort(
+      (a, b) =>
+        (b.stats?.humanScans ?? 0) - (a.stats?.humanScans ?? 0) || a.name.localeCompare(b.name),
+    );
+  }, [items, analytics]);
 
-  const [openStores, setOpenStores] = useState<Set<string>>(
-    () => new Set(groups[0] ? [groups[0].storeId] : []),
+  const [search, setSearch] = useState(initialSearch ?? "");
+  const [region, setRegion] = useState("");
+  const [storeFilter, setStoreFilter] = useState(selectedStore);
+  const [openStores, setOpenStores] = useState(
+    () => new Set([selectedStore ?? groups[0]?.id].filter(Boolean)),
   );
   const [editing, setEditing] = useState<QrCodeView | null>(null);
-  const [destination, setDestination] = useState("");
-  const [status, setStatus] = useState<QrCodeView["status"]>("ACTIVE");
-  const [newStoreName, setNewStoreName] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [toast, setToast] = useState("");
+  const regions = new Map<string, number>();
+  for (const group of groups) {
+    if (group.city) regions.set(group.city, (regions.get(group.city) ?? 0) + 1);
+  }
+  const needle = search.trim().toLowerCase();
+  const visible = groups.filter(
+    (store) =>
+      (!storeFilter || storeFilter === store.id) &&
+      (!region || region === store.city) &&
+      (store.name.toLowerCase().includes(needle) || store.city?.toLowerCase().includes(needle)),
+  );
+  const allExpanded = visible.length > 0 && visible.every((store) => openStores.has(store.id));
 
-  function toggleStore(storeId: string) {
-    setOpenStores((previous) => {
-      const next = new Set(previous);
-      if (next.has(storeId)) next.delete(storeId);
-      else next.add(storeId);
+  function toggleStore(id: string) {
+    setOpenStores((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
       return next;
     });
   }
 
-  function openEdit(qr: QrCodeView) {
-    setEditing(qr);
-    setDestination(qr.destinationUrl);
-    setStatus(qr.status);
-    setError(null);
-    editDialogRef.current?.showModal();
+  function toggleAll() {
+    setOpenStores((current) => {
+      const next = new Set(current);
+      for (const store of visible) {
+        if (allExpanded) next.delete(store.id);
+        else next.add(store.id);
+      }
+      return next;
+    });
   }
 
-  async function copyShortLink(url: string) {
+  async function copy(url: string) {
     try {
       await navigator.clipboard.writeText(url);
-      setToast("Copied short link");
+      setToast("Copied short link.");
     } catch {
-      setToast("Copy failed — select the short URL manually");
+      setToast("Could not copy. Open the short link to copy its address.");
     }
   }
 
-  async function saveEdit(event: FormEvent<HTMLFormElement>) {
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!editing) return;
-
+    const fields = new FormData(event.currentTarget);
     setBusy(true);
-    setError(null);
+    setError("");
     try {
       const response = await fetch(`/api/v1/qr-codes/${editing.id}`, {
         method: "PATCH",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ destinationUrl: destination, status }),
+        body: JSON.stringify({
+          destinationUrl: fields.get("destination"),
+          status: fields.get("status"),
+        }),
       });
-      if (!response.ok) {
-        const payload = await response.json().catch(() => null);
-        throw new Error(errorMessageFrom(payload, "Could not update this link"));
-      }
-
-      editDialogRef.current?.close();
-      setEditing(null);
-      setToast("Link updated");
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(payload?.error?.message ?? "The link could not be saved.");
+      dialog.current?.close();
+      setToast("Link updated.");
       router.refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not update this link");
+      setError(cause instanceof Error ? cause.message : "The link could not be saved.");
     } finally {
       setBusy(false);
     }
-  }
-
-  async function addStore(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const name = newStoreName.trim();
-    if (!name) return;
-
-    setBusy(true);
-    setError(null);
-    try {
-      const response = await fetch("/api/v1/stores", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name }),
-      });
-      if (!response.ok) {
-        const payload = await response.json().catch(() => null);
-        throw new Error(errorMessageFrom(payload, "Could not add this store"));
-      }
-
-      addDialogRef.current?.close();
-      setNewStoreName("");
-      setToast("Store and 4 QR links added");
-      router.refresh();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not add this store");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (groups.length === 0) {
-    return (
-      <div className="card p-6">
-        <p className="text-sm text-muted">No matching stores.</p>
-        {canAddStores && (
-          <button
-            type="button"
-            className="btn-primary mt-4"
-            onClick={() => addDialogRef.current?.showModal()}
-          >
-            Add store
-          </button>
-        )}
-        {renderAddDialog()}
-      </div>
-    );
   }
 
   return (
-    <div className="space-y-4">
-      {groups.map((group) => {
-        const open = openStores.has(group.storeId);
-        const panelId = `store-links-${group.storeId}`;
-        return (
-          <section key={group.storeId} className="card overflow-hidden">
-            <button
-              type="button"
-              className="flex w-full items-center justify-between gap-4 p-4 text-left hover:bg-canvas"
-              onClick={() => toggleStore(group.storeId)}
-              aria-expanded={open}
-              aria-controls={panelId}
-            >
-              <span>
-                <span className="block font-semibold">{group.storeName}</span>
-                <span className="block text-sm text-muted">
-                  {group.city ?? "No city"} · {group.codes.length} links
-                  {group.storeActive ? "" : " · Inactive store"}
-                </span>
-              </span>
-              <span aria-hidden="true" className="text-xl text-muted">
-                {open ? "−" : "+"}
-              </span>
-            </button>
-
-            {open && (
-              <div id={panelId} className="grid gap-3 border-t border-line p-4 md:grid-cols-2">
-                {group.codes.map((qr) => {
-                  const meta = CHANNEL_META[qr.channel];
-                  return (
-                    <article
-                      key={qr.id}
-                      className="rounded-control border border-line bg-card p-4"
-                      style={{ borderLeft: `4px solid ${meta.accent}` }}
-                    >
-                      <header className="flex items-center justify-between gap-3">
-                        <h3 className="font-semibold">{meta.label}</h3>
-                        <StatusBadge status={qr.status} />
-                      </header>
-
-                      <dl className="mt-3 space-y-2 text-sm">
-                        <div>
-                          <dt className="text-xs font-medium text-muted">
-                            Short URL (never changes)
-                          </dt>
-                          <dd className="break-all font-mono text-xs">{qr.shortUrl}</dd>
-                        </div>
-                        <div>
-                          <dt className="text-xs font-medium text-muted">Destination</dt>
-                          <dd className="break-all">{qr.destinationUrl}</dd>
-                        </div>
-                      </dl>
-
-                      {qr.isDemoDestination && (
-                        <p className="mt-2 inline-block rounded-full bg-orange-50 px-2 py-1 text-xs text-orange-800">
-                          DEMO destination — replace before printing
-                        </p>
-                      )}
-
-                      <div className="mt-4 flex flex-wrap gap-2">
-                        <button
-                          type="button"
-                          className={secondaryButton}
-                          onClick={() => copyShortLink(qr.shortUrl)}
-                        >
-                          Copy
-                        </button>
-                        <a
-                          className={`${secondaryButton} inline-flex items-center`}
-                          href={`/api/v1/qr-codes/${qr.id}/download?format=svg`}
-                          download
-                        >
-                          SVG
-                        </a>
-                        <a
-                          className={`${secondaryButton} inline-flex items-center`}
-                          href={`/api/v1/qr-codes/${qr.id}/download?format=png`}
-                          download
-                        >
-                          PNG
-                        </a>
-                        {canManageLinks && (
-                          <button
-                            type="button"
-                            className={secondaryButton}
-                            onClick={() => openEdit(qr)}
-                          >
-                            Edit
-                          </button>
-                        )}
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-        );
-      })}
-
-      {renderEditDialog()}
-      {renderAddDialog()}
-      {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-20 left-1/2 z-20 flex -translate-x-1/2 items-center gap-3 rounded-control bg-ink px-4 py-3 text-sm text-white shadow-lg md:bottom-6"
-        >
-          {toast}
-          <button type="button" aria-label="Dismiss message" onClick={() => setToast(null)}>
-            ×
+    <>
+      <div className="workspace-card workspace-filter-form workspace-qr-filters">
+        <label className="workspace-search">
+          <WorkspaceIcon name="search" />
+          <span className="sr-only">Search stores</span>
+          <input
+            className="workspace-field"
+            type="search"
+            placeholder="Filter stores by name or city"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </label>
+        <div className="workspace-qr-region" role="group" aria-label="Filter by city or cluster">
+          <button
+            type="button"
+            aria-pressed={!region && !storeFilter}
+            onClick={() => {
+              setRegion("");
+              setStoreFilter(undefined);
+            }}
+          >
+            All stores ({groups.length})
           </button>
+          {[...regions]
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([city, count]) => (
+              <button
+                type="button"
+                aria-pressed={!storeFilter && region === city}
+                key={city}
+                onClick={() => {
+                  setRegion(city);
+                  setStoreFilter(undefined);
+                }}
+              >
+                {city} ({count})
+              </button>
+            ))}
         </div>
-      )}
-    </div>
-  );
-
-  function renderEditDialog() {
-    return (
+      </div>
+      <section id="store-deployments" className="workspace-stack">
+        <header className="workspace-between">
+          <div className="workspace-inline">
+            <h2 className="text-lg font-bold">Store deployments</h2>
+            <span className="workspace-description" role="status">
+              {visible.length} of {groups.length} locations
+            </span>
+          </div>
+          {visible.length > 0 && (
+            <button
+              className="workspace-button workspace-button-secondary"
+              type="button"
+              onClick={toggleAll}
+            >
+              {allExpanded ? "Collapse all" : "Expand all"}
+            </button>
+          )}
+        </header>
+        {!visible.length && (
+          <p className="workspace-card workspace-pad workspace-description">No matching stores.</p>
+        )}
+        {visible.map((store) => {
+          const open = openStores.has(store.id);
+          const active = store.codes.filter(
+            (code) => code.storeActive && code.status === "ACTIVE",
+          ).length;
+          return (
+            <article key={store.id} className="workspace-card workspace-deployment workspace-enter">
+              <button
+                type="button"
+                className="workspace-deployment-toggle"
+                aria-expanded={open}
+                aria-controls={`store-qr-${store.id}`}
+                onClick={() => toggleStore(store.id)}
+              >
+                <span className="workspace-icon-box">
+                  <WorkspaceIcon name="store" />
+                </span>
+                <span className="workspace-deployment-label">
+                  <span className="workspace-inline">
+                    <strong>{store.name}</strong>
+                    <span className={`workspace-pill${active ? " workspace-pill-positive" : ""}`}>
+                      <span className="workspace-dot" />
+                      {active}/{store.codes.length} active
+                    </span>
+                  </span>
+                  <span className="workspace-description">
+                    {store.city ?? "No city"} · {store.codes.length} QR codes
+                  </span>
+                </span>
+                {store.stats && (
+                  <span className="workspace-deployment-stats">
+                    <span className="workspace-description">Scans (30 days)</span>
+                    <span className="workspace-inline">
+                      <strong>{numberLabel(store.stats.humanScans)}</strong>
+                      <TrendPill value={store.stats.changePct} />
+                    </span>
+                  </span>
+                )}
+                <span className="workspace-icon-box workspace-deployment-chevron">
+                  <WorkspaceIcon name="chevron" />
+                </span>
+              </button>
+              <div id={`store-qr-${store.id}`} hidden={!open} className="workspace-deployment-body">
+                {open && (
+                  <div className="workspace-qr-grid">
+                    {store.codes.map((code) => {
+                      const meta = { label: code.channelName, accent: code.channelAccent };
+                      const scans = store.stats?.channelMix.find(
+                        (channel) => channel.channel === code.channel,
+                      )?.humanScans;
+                      const asset = `/api/v1/qr-codes/${code.id}/download`;
+                      return (
+                        <div key={code.id} className="workspace-qr-card">
+                          <div className="workspace-between">
+                            <span className="workspace-pill">
+                              <span className="workspace-dot" style={{ color: meta.accent }} />
+                              {meta.label}
+                            </span>
+                            <QrStatus qr={code} />
+                          </div>
+                          <h3>{meta.label} QR code</h3>
+                          <div className="workspace-qr-preview">
+                            <Image
+                              unoptimized
+                              src={`${asset}?format=svg&preview=1`}
+                              width={72}
+                              height={72}
+                              alt={`${meta.label} QR code for ${store.name}`}
+                            />
+                            <div>
+                              <small>Short link</small>
+                              <div className="workspace-qr-short">
+                                <a
+                                  href={code.shortUrl}
+                                  title={code.shortUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                >
+                                  {code.shortUrl.replace(/^https?:\/\//, "")}
+                                </a>
+                                <button
+                                  type="button"
+                                  aria-label={`Copy ${meta.label} short link`}
+                                  onClick={() => copy(code.shortUrl)}
+                                >
+                                  <WorkspaceIcon name="copy" width="15" height="15" />
+                                </button>
+                              </div>
+                              <small>Destination</small>
+                              <span className="workspace-qr-url" title={code.destinationUrl}>
+                                {code.destinationUrl}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="workspace-between workspace-qr-caption">
+                            {scans !== undefined && <strong>{numberLabel(scans)} scans</strong>}
+                            {code.isDemoDestination && (
+                              <span className="workspace-pill workspace-demo">
+                                Demo destination
+                              </span>
+                            )}
+                          </div>
+                          <div className="workspace-qr-card-actions">
+                            {canManageLinks && (
+                              <button
+                                type="button"
+                                className="workspace-button workspace-button-secondary"
+                                onClick={() => {
+                                  setError("");
+                                  setEditing(code);
+                                  dialog.current?.showModal();
+                                }}
+                              >
+                                <WorkspaceIcon name="edit" width="14" height="14" />
+                                Edit link
+                              </button>
+                            )}
+                            <a
+                              href={`${asset}?format=svg`}
+                              className="workspace-button workspace-button-secondary"
+                              download
+                              aria-label={`Download ${meta.label} SVG`}
+                            >
+                              SVG
+                            </a>
+                            <a
+                              href={`${asset}?format=png`}
+                              className="workspace-button workspace-button-secondary"
+                              download
+                              aria-label={`Download ${meta.label} PNG`}
+                            >
+                              PNG
+                            </a>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+                {open && (
+                  <div className="workspace-between workspace-deployment-footer">
+                    <Link className="workspace-link" href={`/app/stores/${store.id}`}>
+                      View store details
+                    </Link>
+                    <a
+                      href={`/api/v1/qr-codes/download?storeId=${encodeURIComponent(store.id)}`}
+                      className="workspace-link"
+                    >
+                      Download store pack
+                    </a>
+                  </div>
+                )}
+              </div>
+            </article>
+          );
+        })}
+      </section>
       <dialog
-        ref={editDialogRef}
-        className="card w-full max-w-lg p-6"
-        aria-labelledby="edit-link-title"
+        ref={dialog}
         onClose={() => setEditing(null)}
+        onCancel={(event) => {
+          if (busy) event.preventDefault();
+        }}
+        className="workspace-card workspace-pad workspace-dialog"
+        aria-labelledby={dialogTitle}
       >
         {editing && (
-          <form onSubmit={saveEdit} className="space-y-4">
-            <h2 id="edit-link-title" className="text-lg font-semibold">
-              Edit {CHANNEL_META[editing.channel].label} link
-            </h2>
-            <label className="block text-sm">
-              Short URL (immutable)
-              <input
-                readOnly
-                value={editing.shortUrl}
-                className="mt-1 min-h-11 w-full rounded-control border border-line bg-canvas px-3 font-mono text-xs"
-              />
+          <form key={editing.id} onSubmit={save} className="workspace-stack">
+            <div>
+              <h2 id={dialogTitle}>Edit {editing.channelName} link</h2>
+              <p className="workspace-description">{editing.storeName}</p>
+            </div>
+            <label>
+              Printed short URL{" "}
+              <input className="workspace-field" value={editing.shortUrl} readOnly />
             </label>
-            <label className="block text-sm">
-              Destination URL
+            <label>
+              Destination URL{" "}
               <input
+                className="workspace-field"
+                name="destination"
                 type="url"
-                required
+                defaultValue={editing.destinationUrl}
                 maxLength={2048}
-                value={destination}
-                onChange={(event) => setDestination(event.target.value)}
-                className="mt-1 min-h-11 w-full rounded-control border border-line bg-card px-3"
+                required
               />
             </label>
-            <label className="block text-sm">
-              Status
-              <select
-                value={status}
-                onChange={(event) => setStatus(event.target.value as QrCodeView["status"])}
-                className="mt-1 min-h-11 w-full rounded-control border border-line bg-card px-3"
-              >
+            <label>
+              Status{" "}
+              <select className="workspace-field" name="status" defaultValue={editing.status}>
                 <option value="ACTIVE">Active</option>
                 <option value="PAUSED">Paused</option>
                 <option value="ARCHIVED">Archived</option>
               </select>
             </label>
             {error && (
-              <p role="alert" className="text-sm text-red-700">
+              <p className="workspace-error-text" role="alert">
                 {error}
               </p>
             )}
-            <div className="flex justify-end gap-2">
+            <div className="workspace-actions justify-end">
               <button
                 type="button"
-                className={secondaryButton}
-                onClick={() => editDialogRef.current?.close()}
+                className="workspace-button workspace-button-secondary"
+                disabled={busy}
+                onClick={() => dialog.current?.close()}
               >
                 Cancel
               </button>
-              <button type="submit" className="btn-primary" disabled={busy}>
-                {busy ? "Saving…" : "Save"}
+              <button
+                type="submit"
+                className="workspace-button workspace-button-primary"
+                disabled={busy}
+              >
+                {busy ? "Saving…" : "Save changes"}
               </button>
             </div>
           </form>
         )}
       </dialog>
-    );
-  }
-
-  function renderAddDialog() {
-    return (
-      <dialog
-        ref={addDialogRef}
-        className="card w-full max-w-lg p-6"
-        aria-labelledby="add-store-title"
-      >
-        <form onSubmit={addStore} className="space-y-4">
-          <h2 id="add-store-title" className="text-lg font-semibold">
-            Add store
-          </h2>
-          <p className="text-sm text-muted">
-            Creates the store and four DEMO QR links in one transaction. Replace destinations before
-            printing.
-          </p>
-          <label className="block text-sm">
-            Store name
-            <input
-              required
-              maxLength={80}
-              value={newStoreName}
-              onChange={(event) => setNewStoreName(event.target.value)}
-              className="mt-1 min-h-11 w-full rounded-control border border-line bg-card px-3"
-            />
-          </label>
-          {error && (
-            <p role="alert" className="text-sm text-red-700">
-              {error}
-            </p>
-          )}
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              className={secondaryButton}
-              onClick={() => addDialogRef.current?.close()}
-            >
-              Cancel
-            </button>
-            <button type="submit" className="btn-primary" disabled={busy}>
-              {busy ? "Adding…" : "Add store"}
-            </button>
-          </div>
-        </form>
-      </dialog>
-    );
-  }
+      {toast && (
+        <div className="workspace-toast" role="status">
+          {toast}
+          <button type="button" aria-label="Dismiss message" onClick={() => setToast("")}>
+            ×
+          </button>
+        </div>
+      )}
+    </>
+  );
 }

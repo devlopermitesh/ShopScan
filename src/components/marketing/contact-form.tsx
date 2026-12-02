@@ -1,50 +1,31 @@
 "use client";
 
-import { useState, type ChangeEvent, type FormEvent } from "react";
+import type { FormEvent } from "react";
 
-interface ContactFormProps {
-  supportEmail: string | null;
-}
+const storeCounts = ["1–5 stores", "6–25 stores", "26–50 stores", "51+ stores"];
+const interests = [
+  "Dynamic QR standees",
+  "Multi-store scan analytics",
+  "Custom POS / CRM integration",
+  "Enterprise rollout",
+];
 
-interface FormValues {
-  name: string;
-  email: string;
-  storeCount: string;
-  interest: string;
-  message: string;
-}
-
-const initialValues: FormValues = {
-  name: "",
-  email: "",
-  storeCount: "",
-  interest: "General question",
-  message: "",
-};
-
-export function ContactForm({ supportEmail }: ContactFormProps) {
-  const [values, setValues] = useState<FormValues>(initialValues);
-  const configured = Boolean(supportEmail && !supportEmail.startsWith("["));
-
-  function update(event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) {
-    const { name, value } = event.target;
-    setValues((current) => ({ ...current, [name]: value }));
-  }
-
+export function ContactForm({ supportEmail }: { supportEmail: string | null }) {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!configured || !supportEmail) return;
+    if (!supportEmail) return;
 
-    const subject = encodeURIComponent(`StoreScan website enquiry — ${values.name.trim()}`);
+    const form = new FormData(event.currentTarget);
+    const name = String(form.get("name") ?? "").trim();
+    const subject = encodeURIComponent(`StoreScan website enquiry — ${name}`);
     const body = encodeURIComponent(
       [
-        `Name: ${values.name.trim()}`,
-        `Work email: ${values.email.trim()}`,
-        `Store count: ${values.storeCount.trim()}`,
-        `Interest: ${values.interest}`,
+        `Name: ${name}`,
+        `Work email: ${form.get("email")}`,
+        `Store count: ${form.get("storeCount")}`,
+        `Primary interest: ${form.get("interest") || "General enquiry"}`,
         "",
-        "Message:",
-        values.message.trim(),
+        String(form.get("message") ?? "").trim(),
       ].join("\n"),
     );
 
@@ -52,85 +33,74 @@ export function ContactForm({ supportEmail }: ContactFormProps) {
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="block">
-          <span className="mb-1.5 block text-sm font-medium">Full name</span>
+    <form onSubmit={submit} className="contact-form" aria-describedby="contact-form-note">
+      <div className="marketing-grid marketing-grid-2">
+        <label>
+          <span>
+            Full name <small>Required</small>
+          </span>
           <input
             className="field"
             name="name"
-            value={values.name}
-            onChange={update}
-            placeholder="Your name"
+            autoComplete="name"
+            placeholder="e.g., Rohan Mehta"
             required
-            disabled={!configured}
           />
         </label>
-        <label className="block">
-          <span className="mb-1.5 block text-sm font-medium">Work email</span>
+        <label>
+          <span>
+            Work email <small>Required</small>
+          </span>
           <input
             className="field"
             type="email"
             name="email"
-            value={values.email}
-            onChange={update}
-            placeholder="you@company.com"
+            autoComplete="email"
+            placeholder="e.g., rohan@yourbrand.com"
             required
-            disabled={!configured}
           />
         </label>
       </div>
-
-      <label className="block">
-        <span className="mb-1.5 block text-sm font-medium">Store count</span>
-        <input
-          className="field"
-          name="storeCount"
-          value={values.storeCount}
-          onChange={update}
-          placeholder="For example: 1, 5, 20"
-          disabled={!configured}
-        />
-      </label>
-
-      <label className="block">
-        <span className="mb-1.5 block text-sm font-medium">Primary interest</span>
-        <select
-          className="field"
-          name="interest"
-          value={values.interest}
-          onChange={update}
-          disabled={!configured}
-        >
-          <option>General question</option>
-          <option>Pilot access</option>
-          <option>Dynamic QR links</option>
-          <option>Scan analytics</option>
-          <option>Privacy or legal question</option>
+      <label>
+        <span>Store count / Retail footprint</span>
+        <select className="field" name="storeCount" defaultValue="6–25 stores">
+          {storeCounts.map((count) => (
+            <option key={count}>{count}</option>
+          ))}
         </select>
       </label>
-
-      <label className="block">
-        <span className="mb-1.5 block text-sm font-medium">Message</span>
+      <fieldset>
+        <legend>Primary interest / Channel focus</legend>
+        <div className="contact-interests">
+          {interests.map((interest) => (
+            <label key={interest}>
+              <input type="radio" name="interest" value={interest} />
+              <span>{interest}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <label>
+        <span>
+          Message / Fleet context <small>Optional</small>
+        </span>
         <textarea
           className="field"
           name="message"
-          value={values.message}
-          onChange={update}
-          placeholder="Tell us what you would like to know."
-          required
-          disabled={!configured}
+          placeholder="Tell us about your stores, your QR setup, or what you’d like to measure."
         />
       </label>
-
-      <button type="submit" className="btn-primary w-full" disabled={!configured}>
+      <button
+        type="submit"
+        className="marketing-button marketing-button-primary"
+        disabled={!supportEmail}
+      >
         Open email draft
       </button>
-
-      <p className="text-xs leading-5 text-muted">
-        {configured
-          ? "This form opens your email app with the message filled in. No form data is sent to a server by this build."
-          : "Set SUPPORT_EMAIL in the deployment environment to enable this form."}
+      <p id="contact-form-note">
+        {supportEmail
+          ? "Your email app opens with the message filled in."
+          : "Email delivery is currently unavailable."}
       </p>
     </form>
   );

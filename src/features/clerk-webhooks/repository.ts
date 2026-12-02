@@ -1,4 +1,5 @@
 import { Prisma } from "@/generated/prisma/client";
+import { ensureDefaultChannels } from "@/features/channels/repository";
 import { getPrisma } from "@/lib/db/client";
 import type {
   ClerkWebhookCompanyRepository,
@@ -62,13 +63,6 @@ export const prismaClerkWebhookInboxRepository: ClerkWebhookInboxRepository = {
     }
   },
 
-  async resetPending(id) {
-    await getPrisma().paymentEvent.update({
-      where: { id },
-      data: { state: "PENDING", processedAt: null, errorMessage: null },
-    });
-  },
-
   async markProcessed(id) {
     await getPrisma().paymentEvent.update({
       where: { id },
@@ -77,8 +71,8 @@ export const prismaClerkWebhookInboxRepository: ClerkWebhookInboxRepository = {
   },
 
   async markFailed(id, errorMessage) {
-    await getPrisma().paymentEvent.update({
-      where: { id },
+    await getPrisma().paymentEvent.updateMany({
+      where: { id, processedAt: null },
       data: { state: "FAILED", errorMessage: errorMessage.slice(0, 500) },
     });
   },
@@ -86,10 +80,14 @@ export const prismaClerkWebhookInboxRepository: ClerkWebhookInboxRepository = {
 
 export const prismaClerkWebhookCompanyRepository: ClerkWebhookCompanyRepository = {
   async upsertFromOrganization({ clerkOrgId, name }) {
-    await getPrisma().company.upsert({
-      where: { clerkOrgId },
-      create: { clerkOrgId, name },
-      update: { name },
+    await getPrisma().$transaction(async (tx) => {
+      const company = await tx.company.upsert({
+        where: { clerkOrgId },
+        create: { clerkOrgId, name },
+        update: { name },
+        select: { id: true },
+      });
+      await ensureDefaultChannels(company.id, tx);
     });
   },
 };
