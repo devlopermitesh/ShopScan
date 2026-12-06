@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  allowedDevOrigins: ["https://gain-feet-years-movements.trycloudflare.com"],
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,

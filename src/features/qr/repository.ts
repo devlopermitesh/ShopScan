@@ -1,8 +1,9 @@
 import { Prisma } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db/client";
 import { istBusinessDate } from "./business-date";
+import { getQrCache } from "./cache";
 import { generateQrSlug } from "./slug";
-import type { QrCodeRepository, QrCodeWithStore, RedirectRecord } from "./types";
+import type { QrCodeRepository, QrCodeWithStore, RedirectIdentity, RedirectRecord } from "./types";
 
 const STORE_SELECT = {
   id: true,
@@ -14,11 +15,29 @@ const STORE_SELECT = {
 
 const CHANNEL_SELECT = { id: true, key: true, name: true, icon: true } as const;
 
-const REDIRECT_STORE_SELECT = {
-  id: true,
-  isActive: true,
-  deletedAt: true,
-} as const;
+// One primary-database snapshot binds the untrusted cache identity to this slug
+// and reads every mutable redirect field. A late SET or failed DEL is harmless.
+export async function readCurrentRedirect(
+  identity: RedirectIdentity,
+): Promise<RedirectRecord | null> {
+  const rows = await getPrisma().$queryRaw<
+    Array<{
+      status: RedirectRecord["status"];
+      destinationUrl: string;
+      isActive: boolean;
+      deletedAt: Date | null;
+    }>
+  >`
+    SELECT q.status, q."destinationUrl", s."isActive", s."deletedAt"
+    FROM "QRCode" q JOIN "Store" s ON s.id = q."storeId" AND s."companyId" = q."companyId"
+    WHERE q.id = ${identity.id} AND q.slug = ${identity.slug}
+      AND q."companyId" = ${identity.companyId} AND q."storeId" = ${identity.storeId}
+      AND q."channelId" = ${identity.channelId}
+  `;
+  if (!rows[0]) return null;
+  const { status, destinationUrl, isActive, deletedAt } = rows[0];
+  return { ...identity, status, destinationUrl, store: { isActive, deletedAt } };
+}
 
 function findById({ companyId, qrCodeId }: { companyId: string; qrCodeId: string }) {
   return getPrisma().qRCode.findFirst({
@@ -54,7 +73,16 @@ export const prismaQrCodeRepository: QrCodeRepository = {
   findForRedirect(slug: string): Promise<RedirectRecord | null> {
     return getPrisma().qRCode.findUnique({
       where: { slug },
-      include: { store: { select: REDIRECT_STORE_SELECT }, channel: { select: CHANNEL_SELECT } },
+      select: {
+        id: true,
+        slug: true,
+        companyId: true,
+        storeId: true,
+        channelId: true,
+        status: true,
+        destinationUrl: true,
+        store: { select: { isActive: true, deletedAt: true } },
+      },
     });
   },
 
@@ -74,7 +102,8 @@ export const prismaQrCodeRepository: QrCodeRepository = {
   },
 
   async update({ companyId, qrCodeId, data }): Promise<QrCodeWithStore | null> {
-    const result = await getPrisma().qRCode.updateMany({
+    const result = await getPrisma().qRCode.updateManyAndReturn({
+      select: { slug: true },
       where: { id: qrCodeId, companyId, store: { deletedAt: null } },
       data: {
         ...(data.destinationUrl !== undefined ? { destinationUrl: data.destinationUrl } : {}),
@@ -82,7 +111,8 @@ export const prismaQrCodeRepository: QrCodeRepository = {
       },
     });
 
-    if (result.count === 0) return null;
+    if (!result[0]) return null;
+    await getQrCache()?.invalidate([result[0].slug]);
     return findById({ companyId, qrCodeId });
   },
 

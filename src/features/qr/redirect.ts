@@ -1,11 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { QRStatus } from "@/generated/prisma/client";
 import { InvalidDestinationError, validateDestinationUrl } from "./destination";
+import type { QrCache } from "./cache";
+import { observe, timed } from "./metrics";
 import { isQrSlug } from "./slug";
 import { classifyRequest } from "./telemetry";
 import type {
   QrCodeRepository,
   RedirectRecord,
+  RedirectIdentity,
   ScanEventInput,
   ScanSink,
   TelemetryScheduler,
@@ -18,13 +21,35 @@ export type RedirectDecision =
   | { kind: "UNSAFE_DESTINATION" }
   | { kind: "UNAVAILABLE" };
 
+interface RedirectCacheDeps {
+  entries: QrCache;
+  readCurrent: (identity: RedirectIdentity) => Promise<RedirectRecord | null>;
+}
+
 export async function resolveRedirect(
   slug: string,
   qrCodes: Pick<QrCodeRepository, "findForRedirect">,
+  cache?: RedirectCacheDeps,
 ): Promise<RedirectDecision> {
   if (!isQrSlug(slug)) return { kind: "NOT_FOUND" };
+  const identity = await cache?.entries.get(slug);
+  if (identity && cache) {
+    const qr = await timed("qr.db.eligibility.duration", () => cache.readCurrent(identity));
+    if (qr) {
+      observe("qr.cache.hit");
+      return redirectDecision(qr);
+    }
+  }
+  if (cache) observe("qr.cache.miss");
+  const qr = await timed("qr.db.lookup.duration", () => qrCodes.findForRedirect(slug));
+  const decision = redirectDecision(qr);
+  if (cache && identity !== undefined && decision.kind === "REDIRECT") {
+    await cache.entries.set(decision.qr);
+  }
+  return decision;
+}
 
-  const qr = await qrCodes.findForRedirect(slug);
+function redirectDecision(qr: RedirectRecord | null): RedirectDecision {
   if (!qr) return { kind: "NOT_FOUND" };
 
   if (qr.status === QRStatus.PAUSED) return { kind: "INACTIVE", reason: "PAUSED" };
@@ -42,6 +67,7 @@ export async function resolveRedirect(
 }
 
 export interface PublicRedirectDeps {
+  cache?: RedirectCacheDeps;
   qrCodes: Pick<QrCodeRepository, "findForRedirect">;
   scanSink: ScanSink;
   scheduler: TelemetryScheduler;
@@ -57,7 +83,7 @@ export async function handlePublicRedirect(
   headers: Headers,
   deps: PublicRedirectDeps,
 ): Promise<RedirectDecision> {
-  const decision = await resolveRedirect(slug, deps.qrCodes);
+  const decision = await resolveRedirect(slug, deps.qrCodes, deps.cache);
   if (decision.kind !== "REDIRECT") return decision;
 
   const event: ScanEventInput = {

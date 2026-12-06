@@ -1,4 +1,6 @@
 import { getEntitlements, subscriptionAccessSelect } from "@/features/billing/access";
+import { getQrCache } from "@/features/qr/cache";
+import { observe } from "@/features/qr/metrics";
 import { lockCompany } from "@/features/billing/company-lock";
 import { getPrisma } from "@/lib/db/client";
 import { StoreServiceError } from "./errors";
@@ -96,6 +98,19 @@ export const prismaStoreRepository: StoreRepository = {
     });
 
     if (result.count === 0) return null;
+    const cache = isActive === undefined ? null : getQrCache();
+    if (cache) {
+      try {
+        const codes = await getPrisma().qRCode.findMany({
+          where: { companyId, storeId },
+          select: { slug: true },
+        });
+        await cache.invalidate(codes.map((qr) => qr.slug));
+      } catch {
+        // Even if slug enumeration fails, every cache hit verifies live eligibility.
+        observe("qr.cache.invalidation_failed");
+      }
+    }
     return findStore(companyId, storeId);
   },
 };

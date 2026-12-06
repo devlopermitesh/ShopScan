@@ -1,5 +1,7 @@
 import { after, connection } from "next/server";
-import { prismaQrCodeRepository } from "@/features/qr/repository";
+import { getQrCache } from "@/features/qr/cache";
+import { observe } from "@/features/qr/metrics";
+import { prismaQrCodeRepository, readCurrentRedirect } from "@/features/qr/repository";
 import { redirectStatusResponse } from "@/features/qr/redirect-page";
 import { handlePublicRedirect } from "@/features/qr/redirect";
 
@@ -10,8 +12,11 @@ export async function GET(request: Request, { params }: RouteContext) {
   await connection();
   const { slug } = await params;
 
+  const start = performance.now();
   try {
+    const entries = getQrCache();
     const decision = await handlePublicRedirect(slug, request.headers, {
+      cache: entries ? { entries, readCurrent: readCurrentRedirect } : undefined,
       qrCodes: prismaQrCodeRepository,
       scanSink: prismaQrCodeRepository,
       scheduler: (task) => {
@@ -34,5 +39,7 @@ export async function GET(request: Request, { params }: RouteContext) {
   } catch {
     // Lookup failure cannot safely redirect; show a retryable public status page.
     return redirectStatusResponse(slug, { kind: "UNAVAILABLE" });
+  } finally {
+    observe("qr.redirect.duration", performance.now() - start);
   }
 }

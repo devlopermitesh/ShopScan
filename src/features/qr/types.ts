@@ -8,10 +8,11 @@ export type QrCodeWithStore = QRCode & {
   channel: ChannelRef;
 };
 
-export type RedirectRecord = QRCode & {
-  store: Pick<Store, "id" | "isActive" | "deletedAt">;
-  channel: ChannelRef;
-};
+export type RedirectIdentity = Pick<QRCode, "id" | "slug" | "companyId" | "storeId" | "channelId">;
+export type RedirectRecord = RedirectIdentity &
+  Pick<QRCode, "status" | "destinationUrl"> & {
+    store: Pick<Store, "isActive" | "deletedAt">;
+  };
 
 export interface QrCodeView {
   id: string;

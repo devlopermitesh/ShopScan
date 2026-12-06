@@ -14,18 +14,10 @@ function makeQr(overrides: Partial<RedirectRecord> = {}): RedirectRecord {
     companyId: "company-a",
     storeId: "store-a",
     channelId: "channel-instagram",
-    channel: {
-      id: "channel-instagram",
-      key: "instagram",
-      name: "Instagram",
-      icon: "instagram",
-    },
     slug: generateQrSlug(),
     destinationUrl: "https://example.com/demo/instagram",
     status: QRStatus.ACTIVE,
-    createdAt: new Date("2026-01-01T00:00:00Z"),
-    updatedAt: new Date("2026-01-01T00:00:00Z"),
-    store: { id: "store-a", isActive: true, deletedAt: null },
+    store: { isActive: true, deletedAt: null },
     ...overrides,
   };
 }
@@ -49,7 +41,6 @@ describe("public redirect", () => {
     expect(await resolveRedirect(qr.slug, repo)).toMatchObject({ kind: "REDIRECT" });
 
     qr.destinationUrl = "https://www.example.com/instagram/updated";
-    qr.updatedAt = new Date("2026-02-01T00:00:00Z");
 
     expect(await resolveRedirect(qr.slug, repo)).toMatchObject({
       kind: "REDIRECT",
@@ -67,7 +58,7 @@ describe("public redirect", () => {
     expect(
       await resolveRedirect(
         generateQrSlug(),
-        fakeQrRepo(makeQr({ store: { id: "store-a", isActive: false, deletedAt: null } })),
+        fakeQrRepo(makeQr({ store: { isActive: false, deletedAt: null } })),
       ),
     ).toEqual({ kind: "INACTIVE", reason: "STORE_UNAVAILABLE" });
     expect(await resolveRedirect(generateQrSlug(), fakeQrRepo(null))).toEqual({

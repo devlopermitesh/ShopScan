@@ -27,7 +27,8 @@ const serverSchema = z.object({
   RAZORPAY_KEY_ID: nonEmpty.optional(),
   RAZORPAY_KEY_SECRET: nonEmpty.optional(),
   RAZORPAY_WEBHOOK_SECRET: nonEmpty.optional(),
-  UPSTASH_REDIS_REST_URL: absoluteUrl.optional(),
+  // Redis connection settings are validated in isolation so a bad cache URL cannot disable PostgreSQL.
+  UPSTASH_REDIS_REST_URL: nonEmpty.optional(),
   UPSTASH_REDIS_REST_TOKEN: nonEmpty.optional(),
   SCAN_EVENTS_QUEUE_URL: absoluteUrl.optional(),
   CRON_SECRET: nonEmpty.optional(),

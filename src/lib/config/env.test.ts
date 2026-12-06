@@ -28,7 +28,7 @@ describe("parseServerEnv", () => {
     expect(env.DATABASE_URL).toContain("postgresql://");
     expect(env.DIRECT_URL).toBeUndefined();
     expect(env.CLERK_SECRET_KEY).toBeUndefined();
-    expect(() => parseServerEnv({ UPSTASH_REDIS_REST_URL: "not-a-url" })).toThrow();
+    expect(() => parseServerEnv({ DATABASE_URL: "not-a-url" })).toThrow();
   });
 });
 
