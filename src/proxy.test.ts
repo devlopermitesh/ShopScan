@@ -47,12 +47,15 @@ afterEach(() => {
 });
 
 describe("dashboard access", () => {
-  it.each(["/about", "/application"])("allows signed-out visits to %s", async (path) => {
-    const response = await proxy(request(path), event);
+  it.each(["/about", "/application", "/download"])(
+    "allows signed-out visits to %s",
+    async (path) => {
+      const response = await proxy(request(path), event);
 
-    expect(response.status).toBe(200);
-    expect(session.redirectToSignIn).not.toHaveBeenCalled();
-  });
+      expect(response.status).toBe(200);
+      expect(session.redirectToSignIn).not.toHaveBeenCalled();
+    },
+  );
 
   it.each(["/app", "/app/stores?range=30d", "/onboarding/company"])(
     "requires sign-in for %s and preserves the destination",

@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import { QrMark } from "@/components/layout/qr-mark";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -275,11 +276,10 @@ export default function HomePage() {
           <Link href="/sign-up" className="home-primary">
             Get started
           </Link>
-          <Link href="#demo" className="home-secondary">
-            <span aria-hidden="true" className="home-accent">
-              ⊙
-            </span>{" "}
-            See interactive demo
+          <Link href="/download" className="home-secondary home-app-link">
+            <Image src="/assets/logo.png" alt="" width={22} height={23} />
+            Download mobile app
+            <ArrowRight aria-hidden="true" size={16} />
           </Link>
         </div>
         <ul className="home-perks">

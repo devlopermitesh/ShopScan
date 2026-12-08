@@ -101,6 +101,21 @@
   background: var(--color-canvas);
 }
 
+.home-app-link img {
+  flex: none;
+  border-radius: 0.35rem;
+}
+
+.home-app-link svg {
+  flex: none;
+  color: var(--home-headline-accent);
+}
+
+.home-app-link:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--color-card) 91%, var(--color-primary));
+  border-color: var(--color-primary);
+}
+
 .home-perks {
   color: var(--color-muted);
   display: flex;
@@ -431,6 +446,19 @@
   .home-hero .home-actions {
     animation-delay: 195ms;
   }
+
+  .home-app-link svg {
+    transition: transform 200ms ease;
+  }
+
+  .home-app-link:is(:hover, :focus-visible) svg {
+    transform: translateX(0.25rem);
+  }
+
+  .home-actions .home-app-link:active {
+    transform: scale(0.97);
+  }
+
   .home-perks {
     animation-delay: 250ms;
   }
